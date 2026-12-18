@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nordic Industrial Flexibility Explorer – Nordic Energy Research, December 2026</title>
+<style>
+/* Typography per the design manual: Mark Pro (web font "Mark") is the primary typeface; Corbel is the system fallback.
+   Mark is a licensed font. When publishing, add the licensed web font files, e.g.:
+   @font-face{font-family:"Mark";src:url("fonts/Mark-Regular.woff2") format("woff2");font-weight:400}
+   @font-face{font-family:"Mark";src:url("fonts/Mark-Bold.woff2") format("woff2");font-weight:600 700}
+   Until then the rules below use Mark Pro if it is installed on the viewer's computer, otherwise Corbel. */
+@font-face{font-family:"Mark";src:local("Mark Pro"),local("MarkPro"),local("MarkPro-Regular"),local("Mark Pro Regular");font-weight:400}
+@font-face{font-family:"Mark";src:local("Mark Pro Bold"),local("MarkPro-Bold");font-weight:600 700}
+:root{
+  /* Green colour scheme from the Design manual for Nordic co-operation (pub.norden.org/designmanual-en) */
+  --paper:#ECEDEE;      /* light grey */
+  --sheet:#FFFFFF;      /* white */
+  --ink:#454547;        /* dark grey */
+  --head:#266D51;       /* green */
+  --muted:#696A6C;      /* grey 72 % */
+  --rule:#C8CACC;       /* alt. light grey */
+  --strong:#266D51;     /* green: main data colour */
+  --partial:#CDE4C4;    /* alt. light green (graphs): growth steps */
+  --thin:#E2FAE1;       /* light green, hatched with green = thin evidence */
+  --thin-line:#266D51;
+  --y24:#CDE4C4;        /* alt. light green: 2024 */
+  --ref:#87898C;        /* grey 56 %: reference lines */
+  --mod:#454547;        /* dark grey: selection and "changed" state */
+  --neg:#A7A9AB;        /* grey 40 %: decreases */
+  --hist:#CDE4C4;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    /* dark mode built from the same green scheme */
+    --paper:#000000; --sheet:#454547; --ink:#FFFFFF; --head:#CDE4C4; --muted:#C8CACC; --rule:#696A6C;
+    --strong:#CDE4C4; --partial:#266D51; --thin:#266D51; --thin-line:#CDE4C4;
+    --y24:#266D51; --ref:#A7A9AB; --mod:#FFFFFF; --neg:#A7A9AB; --hist:#266D51;
+    color-scheme: dark;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:15px}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Mark","Mark Pro","MarkPro",Corbel,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  line-height:1.45;font-variant-numeric:lining-nums tabular-nums}
+h1,h2,.ttl{color:var(--head)}
+a{color:var(--strong)}
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+aside{background:var(--sheet);border-right:1px solid var(--rule);padding:22px 20px 40px;position:sticky;top:0;height:100vh;overflow-y:auto}
+main{padding:28px 36px 60px;max-width:1180px}
+.brand{font-size:.8rem;color:var(--muted);margin:0 0 4px}
+.ttl{font-size:1.15rem;font-weight:650;margin:0 0 18px;line-height:1.25}
+fieldset{border:0;padding:0;margin:0 0 18px}
+legend,.lab{font-size:.85rem;font-weight:600;margin:0 0 6px;padding:0;display:block}
+.hint{font-size:.78rem;color:var(--muted);margin:4px 0 0}
+.seg{display:flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink);padding:6px 4px;font:inherit;font-size:.85rem;cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed="true"]{background:var(--strong);color:var(--sheet);font-weight:600}
+.seg button:disabled{color:var(--muted);cursor:not-allowed}
+select{width:100%;font:inherit;font-size:.88rem;padding:6px 8px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet);color:var(--ink)}
+.ctry{display:grid;grid-template-columns:72px 1fr;gap:6px 8px;align-items:center;font-size:.85rem}
+.ctry .seg button{padding:4px 2px;font-size:.8rem}
+input[type=range]{width:100%;accent-color:var(--strong)}
+.rangehead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rangehead output{font-size:.85rem;color:var(--muted)}
+.rangehead output.changed{color:var(--mod);font-weight:600}
+.group{border-top:1px solid var(--rule);padding-top:14px;margin-top:4px}
+.group h3{font-size:.8rem;color:var(--muted);font-weight:600;margin:0 0 12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn{font:inherit;font-size:.82rem;padding:6px 10px;border-radius:6px;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--strong)}
+.status{font-size:.8rem;margin-top:10px;color:var(--muted)}
+.status.mod{color:var(--mod)}
+:focus-visible{outline:2px solid var(--mod);outline-offset:2px}
+
+.mock{font-size:.78rem;color:var(--muted);border:1px dashed var(--rule);border-radius:6px;padding:6px 10px;display:inline-block;margin-bottom:18px}
+h1{font-size:1.9rem;font-weight:400;line-height:1.2;margin:0 0 6px;max-width:30ch;letter-spacing:-.01em}
+h1 strong{font-weight:650}
+.sub{color:var(--muted);margin:0 0 18px;max-width:72ch;font-size:.92rem}
+section{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:20px 22px;margin-top:22px}
+section.hero{border:0;background:transparent;padding:0;margin-top:0}
+h2{font-size:1.12rem;font-weight:650;margin:0 0 4px}
+.q{color:var(--muted);font-size:.88rem;margin:0 0 14px;max-width:75ch}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px}
+.chart{width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.note{font-size:.78rem;color:var(--muted);margin:10px 0 0;max-width:80ch}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted);margin:8px 0 0}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}
+.sw.strong{background:var(--strong)} .sw.partial{background:var(--partial)}
+.sw.thin{background:repeating-linear-gradient(45deg,var(--thin) 0 3px,var(--thin-line) 3px 4px)}
+.sw.na{background:transparent;border:1px dashed var(--ref)}
+
+svg text{fill:var(--ink);font-size:12px}
+svg .mut{fill:var(--muted)} svg .small{font-size:11px}
+svg .ax{stroke:var(--rule)} svg .grid{stroke:var(--rule);stroke-dasharray:2 3}
+.t-strong{fill:var(--strong)} .t-partial{fill:var(--partial)} .t-na{fill:none;stroke:var(--ref);stroke-dasharray:3 2}
+.ref{stroke:var(--ref);stroke-dasharray:5 4;fill:none;stroke-width:1.5}
+.whisk{stroke:var(--ink);stroke-width:1.5} .whisk2{stroke:var(--ink);stroke-width:4;opacity:.55}
+.zone{cursor:pointer} .zone path{stroke:var(--sheet);stroke-width:.9;stroke-linejoin:round;transition:fill-opacity .15s}
+.zone:hover path{stroke:var(--ink);stroke-width:1.2}
+.zone:focus{outline:none} .zone:focus-visible path{stroke:var(--mod);stroke-width:2.5}
+svg .zl{font-size:11px;font-weight:650;pointer-events:none} svg .zv{font-size:9.5px;pointer-events:none} svg .sea{font-size:10px;font-style:italic}
+.two.map{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}
+.ondark{fill:var(--sheet)!important}
+
+table.grid3{border-collapse:collapse;font-size:.88rem;width:100%}
+.grid3 th{font-weight:600;font-size:.8rem;color:var(--muted);padding:6px 8px;text-align:center}
+.grid3 th.r{text-align:left}
+.grid3 td{text-align:center;padding:12px 8px;border:2px solid var(--sheet);border-radius:4px;font-weight:600}
+.grid3 td.cur{outline:2.5px solid var(--mod);outline-offset:-3px}
+.tip{position:fixed;pointer-events:none;z-index:9;background:var(--ink);color:var(--paper);font-size:.8rem;padding:7px 9px;border-radius:6px;max-width:300px;line-height:1.35;opacity:0;transition:opacity .08s}
+.tip b{font-weight:650}
+details{margin-top:22px;font-size:.88rem;color:var(--muted);max-width:85ch}
+details summary{cursor:pointer;color:var(--ink);font-weight:600}
+details li{margin:4px 0}
+.empty{color:var(--muted);font-size:.9rem;padding:30px 0;text-align:center}
+@media (max-width:960px){
+  .app{grid-template-columns:1fr}
+  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}
+  main{padding:20px 16px 50px}
+  .two,.two.map{grid-template-columns:1fr}
+  h1{font-size:1.5rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+header.top{margin:0 0 26px;max-width:80ch}
+header.top .kick{font-size:.82rem;color:var(--muted);letter-spacing:.03em;margin:0 0 6px}
+header.top h1{font-size:2.1rem;font-weight:700;color:var(--head);margin:0 0 8px;max-width:none;letter-spacing:-.01em}
+header.top .lead{font-size:1.02rem;margin:0 0 8px;line-height:1.5}
+header.top .by{font-size:.85rem;color:var(--muted);margin:0}
+#headline{font-size:1.75rem;font-weight:400;line-height:1.2;margin:0 0 6px;max-width:40ch;letter-spacing:-.01em;color:var(--head)}
+#headline strong{font-weight:700}
+.kicker{font-size:.8rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+section.about{margin-top:0}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.cols3 h3{font-size:.95rem;color:var(--head);margin:0 0 6px}
+.cols3 p,.cols3 li,.cols3 dd{font-size:.88rem;line-height:1.5;margin:0 0 8px}
+.cols3 ol{padding-left:18px;margin:0}
+dl.terms{margin:0} dl.terms dt{font-size:.88rem;font-weight:700;margin:0} dl.terms dd{margin:0 0 7px}
+section.method ul{font-size:.88rem;line-height:1.5;padding-left:18px;margin:10px 0 0;max-width:90ch}
+section.method li{margin:0 0 5px}
+.methfig svg{display:block;width:100%;height:auto;border-radius:6px}
+footer.foot{margin:26px 0 0;font-size:.8rem;color:var(--muted);line-height:1.5;max-width:90ch}
+@media (max-width:960px){.cols3{grid-template-columns:1fr}header.top h1{font-size:1.6rem}#headline{font-size:1.35rem}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside aria-label="Assumptions">
+  <p class="brand">Nordic Energy Research</p>
+  <p class="ttl">Nordic Industrial Flexibility Explorer</p>
+
+  <fieldset><legend>Year</legend>
+    <div class="seg" id="c-year"><button data-v="2024">2024</button><button data-v="2040">2040</button></div></fieldset>
+  <fieldset><legend>Duration of the load reduction</legend>
+    <div class="seg" id="c-dur"><button data-v="0">≤ 1 h</button><button data-v="1">1–4 h</button><button data-v="2">&gt; 4 h</button></div></fieldset>
+  <fieldset><legend><label for="c-area">Area</label></legend>
+    <select id="c-area"></select>
+    <p class="hint">You can also click a zone on the map.</p></fieldset>
+
+  <div class="group" id="g2040"><h3>Demand in 2040</h3>
+    <fieldset><legend>Demand scenario by country</legend>
+      <div class="ctry" id="c-sc"></div>
+      <p class="hint">National demand projections (low, main, high). Denmark has one projection; in Iceland the low scenario equals the main scenario.</p></fieldset>
+    <fieldset><div class="rangehead"><label class="lab" for="c-dc">Data centres</label><output id="o-dc"></output></div>
+      <input type="range" id="c-dc" min="0.25" max="2" step="0.05">
+      <p class="hint">Scales the projected 2040 load of data centres.</p></fieldset>
+    <fieldset><div class="rangehead"><label class="lab" for="c-h2">Hydrogen / PtX</label><output id="o-h2"></output></div>
+      <input type="range" id="c-h2" min="0.25" max="2" step="0.05">
+      <p class="hint">Scales the projected 2040 load of hydrogen and power-to-X.</p></fieldset>
+    <fieldset><div class="rangehead"><label class="lab" for="c-lf">Electrolyser load factor</label><output id="o-lf"></output></div>
+      <input type="range" id="c-lf" min="0.3" max="0.9" step="0.05">
+      <p class="hint">A lower load factor means more installed MW for the same TWh.</p></fieldset>
+  </div>
+
+  <div class="group"><h3>Flexibility assumptions</h3>
+    <fieldset><div class="rangehead"><label class="lab" for="c-pos">Flexibility share</label><output id="o-pos"></output></div>
+      <input type="range" id="c-pos" min="-1" max="1" step="0.05">
+      <p class="hint">Moves every industry's share between its low case (25th percentile of the evidence), central case and high case (75th percentile).</p></fieldset>
+    <fieldset id="g-design"><div class="rangehead"><label class="lab" for="c-design">Flexibility by design for new loads</label><output id="o-design"></output></div>
+      <input type="range" id="c-design" min="0" max="60" step="1">
+      <p class="hint">Assumes that load added after 2024 is built to be flexible: it gets at least this share. Off: new loads have the same shares as existing ones.</p></fieldset>
+  </div>
+
+  <div class="btns">
+    <button class="btn" id="b-reset">Reset to report values</button>
+    <button class="btn" id="b-link">Copy link</button>
+    <button class="btn" id="b-csv">Download CSV</button>
+  </div>
+  <p class="status" id="status"></p>
+</aside>
+
+<main>
+  <header class="top">
+    <p class="kick">Nordic Energy Research · December 2026</p>
+    <h1>Nordic Industrial Flexibility Explorer</h1>
+    <p class="lead">An interactive companion to the report <em>Industrial Demand Side Flexibility in Denmark, Finland, Iceland, Norway and Sweden</em>. Explore how much electricity large industrial loads in Denmark, Finland, Iceland, Norway and Sweden use, and how much of that load could technically be reduced for a limited time, in 2024 and in 2040.</p>
+    <p class="by">Prepared for Nordic Energy Research by RISE Research Institutes of Sweden, Menon Economics and Copenhagen School of Energy Infrastructure (CSEI), Copenhagen Business School.</p>
+  </header>
+
+  <section class="about">
+    <div class="cols3">
+      <div>
+        <h3>What the explorer shows</h3>
+        <p>The <b>technical flexibility potential</b> of large industrial loads: the part of their electricity load that could be reduced and kept at the lower level for a given time, by bidding zone and industry.</p>
+        <p>It is a technical estimate. It does not show whether reducing load would pay off for a company, or how much would actually be offered in electricity markets. The report covers costs (chapter 7), conditions in industry (chapter 8) and market and regulatory conditions (chapter 9).</p>
+      </div>
+      <div>
+        <h3>How to use it</h3>
+        <ol>
+          <li>Choose the year, the duration and the area in the panel on the left, or click a zone on one of the maps.</li>
+          <li>For 2040, change the demand scenario of each country, the growth of data centres and hydrogen, and the flexibility assumptions. All charts update at once.</li>
+          <li>A note in the panel shows when the numbers no longer match the report. <i>Reset to report values</i> restores them; <i>Copy link</i> keeps your settings in the web address; <i>Download CSV</i> exports the numbers.</li>
+        </ol>
+        <p style="margin-top:8px">Hover over charts and map zones to see the exact values.</p>
+      </div>
+      <div>
+        <h3>Key terms</h3>
+        <dl class="terms">
+          <dt>Large industrial load</dt><dd>A plant using at least 40 GWh a year (25 GWh in Denmark), or a new project of at least 10 MW.</dd>
+          <dt>Typical operating load</dt><dd>The level a plant runs at in normal full operation, in MW, measured as the 95th percentile of its hourly load. It is calculated from annual electricity use with a load factor for each industry.</dd>
+          <dt>Flexibility share</dt><dd>The share of typical operating load that can be reduced and held for a given duration.</dd>
+          <dt>Duration</dt><dd>How long the reduction can be held: up to 1 hour, 1–4 hours or more than 4 hours. The durations are nested and must not be added up.</dd>
+          <dt>Scenarios and cases</dt><dd>Demand scenarios (low, main, high) describe how much industrial load there will be in 2040. Flexibility cases (low, central, high) describe how much of each MW can be reduced. The report's results use the main scenario and the central case.</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="hero" aria-live="polite" style="margin-top:26px">
+    <p class="kicker">Result for your selection</p>
+    <h2 id="headline"></h2>
+    <p class="sub" id="subline"></p>
+    <div class="chart" id="ch-hero"></div>
+    <div class="legend"><span><i class="sw strong"></i>Moderate to strong evidence (2+ sources)</span><span><i class="sw thin"></i>Thin evidence (0–1 sources, or forward-looking sector)</span><span><i class="sw" style="background:var(--ink);height:3px;vertical-align:3px"></i>Middle half and 90 % of the evidence spread</span></div>
+    <p class="note">The bar splits the potential by how well the underlying flexibility shares are documented. The line below it shows the uncertainty range from the evidence (see <i>Uncertainty in the results</i>).</p>
+  </section>
+
+  <section>
+    <h2>Electricity demand of large industrial loads</h2>
+    <p class="q">The starting point of the estimate is the typical operating load of large industrial loads. The map shows it by bidding zone for the year chosen in the panel; the bars compare 2024 and 2040 by industry for the selected area. 2024 covers 337 named plants that use at least 40 GWh a year (25 GWh in Denmark). 2040 covers all large loads in the national demand projections, including new projects of at least 10 MW, and follows the demand settings in the panel. Report: chapter 4 and Appendix B1, B2 and B4.</p>
+    <div class="two map">
+      <div class="chart" id="ch-lmap"></div>
+      <div>
+        <p id="ltot" style="margin:0 0 6px;font-size:.95rem"></p>
+        <div class="legend" style="margin:0 0 8px"><span><i class="sw" style="background:var(--y24)"></i>2024</span><span><i class="sw strong"></i><span id="l40lab">2040, main scenario</span></span></div>
+        <div class="chart" id="ch-lbars"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Change in flexibility potential, 2024 to 2040</h2>
+    <p class="q">How the flexibility potential for the selected duration changes from 2024 to 2040. Each step shows the contribution of one group of loads: existing industry, data centres, hydrogen and power-to-X, and other new loads such as offshore electrification. The last step shows the effect of the <i>flexibility by design</i> setting, if it is switched on. Report: chapter 6.</p>
+    <div class="chart" id="ch-wf"></div>
+    <p class="note">2024 covers the named plants in the plant register (≥ 40 GWh, ≥ 25 GWh in Denmark); 2040 covers all large loads in the demand projections, including new projects ≥ 10 MW. Part of each step is therefore wider coverage, not only new demand.</p>
+  </section>
+
+  <section>
+    <h2>Flexibility potential by bidding zone and industry</h2>
+    <p class="q">The map shows the flexibility potential in each bidding zone; Finland is one bidding zone but is shown here by Fingrid area. The chart on the right breaks the potential down by industry. The width of each column is the industry's typical operating load and its height the flexibility share, so the area of the column is the flexible load in MW. Hatched columns rest on thin evidence, and the black lines show the low–high range of the share. Report: chapter 6.2.</p>
+    <div class="two map">
+      <div class="chart" id="ch-tiles"></div>
+      <div class="chart" id="ch-mekko"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Flexibility potential by duration</h2>
+    <p class="q">How much load can be reduced for up to 1 hour, for 1–4 hours and for more than 4 hours. The durations are nested: load that can be reduced for 4 hours can also be reduced for 1 hour, so the values must not be added up. The shaded bands show the uncertainty from the evidence, and the dashed line shows 2024. Report: chapter 6.1.</p>
+    <div class="chart" id="ch-dur"></div>
+    <div class="legend"><span><i class="sw strong"></i>Your settings</span><span><i class="sw" style="background:var(--thin)"></i>Middle half / 90 % of the evidence spread</span><span><i class="sw" style="border-top:2px dashed var(--ref);height:0;border-radius:0"></i>2024</span></div>
+  </section>
+
+  <section>
+    <h2>Uncertainty in the results</h2>
+    <p class="q">The results depend on two separate uncertainties: how much industrial load there will be (the demand scenario), and how much of each MW can actually be reduced (the flexibility case). The table combines the two; the outlined cell is your current setting. The histogram shows the spread of the total when the flexibility share of every industry is drawn at random within its evidence range, 4,000 times. Report: Appendix B3 and B4.</p>
+    <div class="two">
+      <div id="ch-grid"></div>
+      <div>
+        <div class="chart" id="ch-hist"></div>
+        <fieldset style="margin-top:6px"><div class="rangehead"><label class="lab" for="c-rho">How closely industries move together</label><output id="o-rho"></output></div>
+          <input type="range" id="c-rho" min="0" max="1" step="0.05">
+          <p class="hint">0: industries vary independently. 1: all industries are at their low or high end at the same time, as in the corners of the table.</p></fieldset>
+      </div>
+    </div>
+    <h2 style="margin-top:26px;font-size:1rem">Evidence behind the flexibility shares</h2>
+    <p class="q">For the selected duration, each row shows the range used for an industry (band), its central value (dot) and the published values it builds on (circles). Interview values are confidential and are not shown. Industries with few or no sources get their range from a statistical model that pools the evidence across industries. Report: chapter 5 and Appendix B3.</p>
+    <div class="chart" id="ch-ev"></div>
+  </section>
+
+  <section>
+    <h2>Sensitivity to key assumptions</h2>
+    <p class="q">How the total for your selection changes when one assumption is moved between two ends while all others stay as set. The longer the bar, the more the result depends on that assumption. The ends are illustrative choices, not probabilities.</p>
+    <div class="chart" id="ch-tor"></div>
+  </section>
+
+  <section class="method">
+    <h2>Method and data</h2>
+    <p class="q">The estimate combines a literature review, interviews with industry, grid operators and the steering group, and a four-step quantitative assessment. The report describes the method in chapter 2 and Appendix B.</p>
+    <div class="methfig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 1330" font-family="'Mark','Mark Pro',Corbel,Carlito,sans-serif" role="img" aria-label="Method: literature review, stakeholder engagement and validation feed a four-step quantitative assessment whose output is the Nordic Industrial Flexibility Explorer">
+<rect x="0" y="0" width="2400" height="1330" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<rect x="60" y="40" width="2280" height="110" rx="6" fill="#266D51" stroke="none" stroke-width="0"/>
+<text x="1200" y="108" text-anchor="middle" style="font-size:50px;fill:#FFFFFF;font-weight:bold">Techno-economic data collection and assessment</text>
+<text x="1200" y="200" text-anchor="middle" style="font-size:30px;fill:#454547;font-weight:normal">A transparent, bottom-up evidence base on industrial flexibility in Denmark, Finland, Iceland, Norway and Sweden</text>
+<rect x="60" y="250" width="730" height="255" rx="8" fill="#ECEDEE" stroke="none" stroke-width="0"/>
+<rect x="60" y="250" width="730" height="64" rx="8" fill="#266D51" stroke="none" stroke-width="0"/>
+<rect x="60" y="290" width="730" height="24" rx="0" fill="#266D51" stroke="none" stroke-width="0"/>
+<circle cx="112" cy="282" r="44" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="112" cy="282" r="38" fill="#266D51" stroke="none" stroke-width="0"/>
+<path d="M90,268 q11,-6 22,0 v30 q-11,-6 -22,0 z" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112,268 q11,-6 22,0 v30 q-11,-6 -22,0" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="166" y="294" text-anchor="start" style="font-size:32px;fill:#FFFFFF;font-weight:bold">Literature review</text>
+<text x="96" y="360" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">Existing studies of industrial flexibility:</text>
+<text x="96" y="394" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">processes, technical parameters, costs</text>
+<text x="96" y="428" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">and barriers by sector</text>
+<text x="96" y="462" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">→ evidence base for flexibility shares</text>
+<rect x="835" y="250" width="730" height="255" rx="8" fill="#ECEDEE" stroke="none" stroke-width="0"/>
+<rect x="835" y="250" width="730" height="64" rx="8" fill="#266D51" stroke="none" stroke-width="0"/>
+<rect x="835" y="290" width="730" height="24" rx="0" fill="#266D51" stroke="none" stroke-width="0"/>
+<circle cx="887" cy="282" r="44" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="887" cy="282" r="38" fill="#266D51" stroke="none" stroke-width="0"/>
+<path d="M863,266 h26 a5,5 0 0 1 5,5 v14 a5,5 0 0 1 -5,5 h-14 l-8,7 v-7 h-4 a5,5 0 0 1 -5,-5 v-14 a5,5 0 0 1 5,-5 z" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M899,278 h8 a5,5 0 0 1 5,5 v12 a5,5 0 0 1 -5,5 h-2 v6 l-7,-6 h-9" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="941" y="294" text-anchor="start" style="font-size:32px;fill:#FFFFFF;font-weight:bold">Stakeholder engagement</text>
+<text x="871" y="360" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">32 interviews with industrial actors</text>
+<text x="871" y="394" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">(incl. 3 industry associations), TSOs and</text>
+<text x="871" y="428" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">the steering group, using a common</text>
+<text x="871" y="462" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">semi-structured interview guide</text>
+<rect x="1610" y="250" width="730" height="255" rx="8" fill="#ECEDEE" stroke="none" stroke-width="0"/>
+<rect x="1610" y="250" width="730" height="64" rx="8" fill="#266D51" stroke="none" stroke-width="0"/>
+<rect x="1610" y="290" width="730" height="24" rx="0" fill="#266D51" stroke="none" stroke-width="0"/>
+<circle cx="1662" cy="282" r="44" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="1662" cy="282" r="38" fill="#266D51" stroke="none" stroke-width="0"/>
+<circle cx="1662" cy="282" r="20" fill="none" stroke="#FFFFFF" stroke-width="3.5"/>
+<path d="M1653,282 l6,7 l12,-14" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1716" y="294" text-anchor="start" style="font-size:32px;fill:#FFFFFF;font-weight:bold">Validation</text>
+<text x="1646" y="360" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">Plant totals checked against national</text>
+<text x="1646" y="394" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">statistics; flexibility shares tested with</text>
+<text x="1646" y="428" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">interviewees; system needs discussed</text>
+<text x="1646" y="462" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">with TSOs and the steering group</text>
+<path d="M425,515 v30" fill="none" stroke="#87898C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M413,531 l12,14 l12,-14" fill="none" stroke="#87898C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1200,515 v30" fill="none" stroke="#87898C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1188,531 l12,14 l12,-14" fill="none" stroke="#87898C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1975,515 v30" fill="none" stroke="#87898C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1963,531 l12,14 l12,-14" fill="none" stroke="#87898C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="60" y="560" width="2280" height="430" rx="8" fill="#E2FAE1" stroke="none" stroke-width="0"/>
+<text x="100" y="618" text-anchor="start" style="font-size:36px;fill:#266D51;font-weight:bold">Quantitative assessment</text>
+<text x="500" y="618" text-anchor="start" style="font-size:27px;fill:#696A6C;font-weight:normal">Four steps, applied by industry group and area (Appendix B)</text>
+<rect x="100" y="655" width="500" height="230" rx="8" fill="#FFFFFF" stroke="#C8CACC" stroke-width="2"/>
+<circle cx="160" cy="717" r="42" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="160" cy="717" r="36" fill="#266D51" stroke="none" stroke-width="0"/>
+<path d="M136,735 v-22 l12,-8 v8 l12,-8 v8 l12,-8 v-8 h8 v38 z" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="218" y="728" text-anchor="start" style="font-size:31px;fill:#266D51;font-weight:bold">Identify plants (2024)</text>
+<text x="130" y="815" text-anchor="start" style="font-size:24px;fill:#454547;font-weight:normal">Named plants with ≥ 40 GWh/year</text>
+<text x="130" y="848" text-anchor="start" style="font-size:24px;fill:#454547;font-weight:normal">(≥ 25 GWh in Denmark)</text>
+<path d="M612,770 h34" fill="none" stroke="#266D51" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M634,756 l14,14 l-14,14" fill="none" stroke="#266D51" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="660" y="655" width="500" height="230" rx="8" fill="#FFFFFF" stroke="#C8CACC" stroke-width="2"/>
+<circle cx="720" cy="717" r="42" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="720" cy="717" r="36" fill="#266D51" stroke="none" stroke-width="0"/>
+<path d="M724,695 l-16,25 h12 l-4,19 l16,-25 h-12 z" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="778" y="728" text-anchor="start" style="font-size:31px;fill:#266D51;font-weight:bold">Convert to load</text>
+<text x="690" y="815" text-anchor="start" style="font-size:24px;fill:#454547;font-weight:normal">Annual use ÷ load factor from</text>
+<text x="690" y="848" text-anchor="start" style="font-size:24px;fill:#454547;font-weight:normal">hourly data = typical operating load</text>
+<path d="M1172,770 h34" fill="none" stroke="#266D51" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1194,756 l14,14 l-14,14" fill="none" stroke="#266D51" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1220" y="655" width="500" height="230" rx="8" fill="#FFFFFF" stroke="#C8CACC" stroke-width="2"/>
+<circle cx="1280" cy="717" r="42" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="1280" cy="717" r="36" fill="#266D51" stroke="none" stroke-width="0"/>
+<circle cx="1280" cy="717" r="20" fill="none" stroke="#FFFFFF" stroke-width="3.5"/>
+<path d="M1280,706 v11 l8,6" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1338" y="728" text-anchor="start" style="font-size:31px;fill:#266D51;font-weight:bold">Flexibility shares</text>
+<text x="1250" y="815" text-anchor="start" style="font-size:24px;fill:#454547;font-weight:normal">Share of load held ≤ 1 h, 1–4 h</text>
+<text x="1250" y="848" text-anchor="start" style="font-size:24px;fill:#454547;font-weight:normal">and &gt; 4 h; low, central, high</text>
+<path d="M1732,770 h34" fill="none" stroke="#266D51" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1754,756 l14,14 l-14,14" fill="none" stroke="#266D51" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1780" y="655" width="500" height="230" rx="8" fill="#FFFFFF" stroke="#C8CACC" stroke-width="2"/>
+<circle cx="1840" cy="717" r="42" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="1840" cy="717" r="36" fill="#266D51" stroke="none" stroke-width="0"/>
+<path d="M1818,733 h44 M1818,733 v-36" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1824,723 l10,-9 l8,6 l14,-16" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1849,698 h8 v8" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1898" y="728" text-anchor="start" style="font-size:31px;fill:#266D51;font-weight:bold">Project to 2040</text>
+<text x="1810" y="815" text-anchor="start" style="font-size:24px;fill:#454547;font-weight:normal">National TSO projections incl.</text>
+<text x="1810" y="848" text-anchor="start" style="font-size:24px;fill:#454547;font-weight:normal">new projects ≥ 10 MW</text>
+<circle cx="130" cy="938" r="36" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="130" cy="938" r="30" fill="#266D51" stroke="none" stroke-width="0"/>
+<path d="M130,960 c-12,-14 -18,-22 -18,-30 a18,18 0 0 1 36,0 c0,8 -6,16 -18,30 z" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="130" cy="930" r="6" fill="none" stroke="#FFFFFF" stroke-width="3.5"/>
+<text x="185" y="930" text-anchor="start" style="font-size:29px;fill:#266D51;font-weight:bold">Geographical mapping</text>
+<text x="185" y="964" text-anchor="start" style="font-size:25px;fill:#454547;font-weight:normal">Results allocated to bidding zones, with Finland split into south, central and north (Fingrid areas)</text>
+<rect x="1745" y="912" width="170" height="50" rx="25" fill="#FFFFFF" stroke="#266D51" stroke-width="2.5"/>
+<text x="1830" y="946" text-anchor="middle" style="font-size:26px;fill:#266D51;font-weight:bold">≤ 1 h</text>
+<rect x="1935" y="912" width="170" height="50" rx="25" fill="#FFFFFF" stroke="#266D51" stroke-width="2.5"/>
+<text x="2020" y="946" text-anchor="middle" style="font-size:26px;fill:#266D51;font-weight:bold">1–4 h</text>
+<rect x="2125" y="912" width="170" height="50" rx="25" fill="#FFFFFF" stroke="#266D51" stroke-width="2.5"/>
+<text x="2210" y="946" text-anchor="middle" style="font-size:26px;fill:#266D51;font-weight:bold">&gt; 4 h</text>
+<text x="1655" y="946" text-anchor="end" style="font-size:24px;fill:#696A6C;font-weight:normal">Durations</text>
+<path d="M1200,1002 v36" fill="none" stroke="#87898C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1188,1024 l12,14 l12,-14" fill="none" stroke="#87898C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="60" y="1060" width="2280" height="110" rx="6" fill="#266D51" stroke="none" stroke-width="0"/>
+<circle cx="150" cy="1115" r="50" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+<circle cx="150" cy="1115" r="44" fill="#1D5640" stroke="none" stroke-width="0"/>
+<rect x="124" y="1097" width="52" height="34" rx="3" fill="none" stroke="#FFFFFF" stroke-width="3.5"/>
+<path d="M142,1139 h16 M150,1131 v8" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M133,1123 v-6 M143,1123 v-14 M153,1123 v-9 M163,1123 v-18" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1200" y="1135" text-anchor="middle" style="font-size:50px;fill:#FFFFFF;font-weight:bold">Output: Nordic Industrial Flexibility Explorer</text>
+<text x="1200" y="1230" text-anchor="middle" style="font-size:30px;fill:#454547;font-weight:normal">An interactive tool to explore industrial electricity demand and technical flexibility potential</text>
+<text x="1200" y="1272" text-anchor="middle" style="font-size:30px;fill:#454547;font-weight:normal">by country, bidding zone, industry group and duration, for 2024 and 2040, with adjustable assumptions</text>
+</svg></div>
+    <ul>
+      <li>Typical operating load (MW) = annual electricity use ÷ 8,784 hours (2024 is a leap year; the same number is used for 2040) ÷ the industry's load factor. Flexible load (MW) = typical operating load × the flexibility share for the duration. Load factors are given in Appendix B2 of the report.</li>
+      <li>2024: a register of 337 named plants using at least 40 GWh a year (25 GWh in Denmark), about 120 TWh in total. Electric boilers and heat pumps in district heating are excluded. The named plants cover about 69 % of Nordic industrial electricity use (Iceland 95 %, Norway 83 %, Sweden 70 %, Finland 45 %, Denmark 41 %).</li>
+      <li>2040: national demand scenarios from the TSOs and national authorities. Low and high are the lowest and highest published scenarios in each country; Denmark has a single projection. Large loads are existing plants above the size limit and new projects of at least 10 MW.</li>
+      <li>Flexibility shares: estimated for 16 industry groups and three durations from the literature and the project's interviews. Combinations with more than three sources use the median and the 25th and 75th percentiles of the sources; the others use a hierarchical Bayesian model. The same shares are used in every zone and in 2024 and 2040, unless <i>flexibility by design</i> is switched on.</li>
+      <li>Evidence: shares with two or more sources are shown as moderate to strong evidence; shares with 0–1 sources, and all shares for data centres and hydrogen (forward-looking sectors), as thin.</li>
+      <li>Evidence spread: each industry's share is drawn from a distribution fitted to its low (25th percentile), central and high (75th percentile) values; industries are linked by one common factor whose strength is set by the slider. 4,000 draws.</li>
+      <li>Technical potential, not economic or commercially offered volume. Sums across plants and industries are sums of typical operating loads, not a coincident peak. The potential includes flexibility that industry already uses today.</li>
+      <li>Not shown: aquaculture and carbon capture (no flexibility shares estimated), district-heating boilers, general consumption and transport.</li>
+      <li>Limitations: where the plant register is incomplete (Finland and Denmark), the load is a lower bound. Plants that have closed since 2024 remain in the 2040 estimates. Project capacity is read as typical operating load; if it is connection capacity, the 2040 load is overstated.</li>
+      <li>Finland is one bidding zone, shown by Fingrid area (south including Åland, central, north). Iceland is one area, not a bidding zone.</li>
+    </ul>
+  </section>
+
+  <footer class="foot">
+    <p><b>Nordic Industrial Flexibility Explorer</b>, Nordic Energy Research, December 2026. Companion to the report <i>Industrial Demand Side Flexibility in Denmark, Finland, Iceland, Norway and Sweden</i>, prepared by RISE Research Institutes of Sweden, Menon Economics and Copenhagen School of Energy Infrastructure, Copenhagen Business School. Authors: Joni Rossi and Lovisa Axelsson (RISE), Piotr Spiewanowski, Mikael Storhaug Amari and Even Winje (Menon Economics), Jens Weibezahn (CSEI, CBS). Contact: joni.rossi@ri.se. Data version: November 2026. All values are technical potentials and estimates; they are not forecasts of what will be offered in electricity markets.</p>
+  </footer>
+</main>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+const DATA = {"mw":[["NO1","Norway","Iron, steel & ferroalloys",0.0,0.0,0.0,0.0],["NO1","Norway","Pulp & paper",205.79,229.92,245.67,256.56],["NO1","Norway","Silicon smelters",0.0,0,0,0],["NO1","Norway","Chemicals & industrial gases",56.59,225.44,359.24,651.48],["NO1","Norway","Other non-ferrous metals",6.44,16.67,26.04,54.06],["NO1","Norway","Cement, lime, glass & minerals",31.84,82.44,128.74,267.24],["NO1","Norway","Food & beverages",0.0,0.0,0.0,0.0],["NO1","Norway","Wood products",10.08,14.49,18.51,30.55],["NO1","Norway","Aluminium",0.0,0,0,0],["NO1","Norway","Other manufacturing",10.58,17.5,23.22,39.28],["NO1","Norway","Mining & quarrying",0.0,0.0,0.0,0.0],["NO1","Norway","Refineries",0.0,0.0,0.0,0.0],["NO1","Norway","Pharmaceuticals",0.0,0,0,0],["NO1","Norway","Petroleum terminals & offshore electrification",0.0,0,0,0],["NO1","Norway","Data centres",43.26,365.35,565.36,625.9],["NO1","Norway","Hydrogen / PtX",0.0,129.71,126.02,89.66],["NO2","Norway","Iron, steel & ferroalloys",267.82,296.71,351.49,548.37],["NO2","Norway","Pulp & paper",16.72,16.73,16.73,16.73],["NO2","Norway","Silicon smelters",0.0,0,0,0],["NO2","Norway","Chemicals & industrial gases",281.74,321.17,384.72,605.27],["NO2","Norway","Other non-ferrous metals",92.62,102.61,121.56,189.64],["NO2","Norway","Cement, lime, glass & minerals",31.57,38.89,47.9,76.91],["NO2","Norway","Food & beverages",0.0,0.0,0.0,0.0],["NO2","Norway","Wood products",0.0,0.0,0.0,0.0],["NO2","Norway","Aluminium",756.5,768.14,775.74,781.0],["NO2","Norway","Other manufacturing",0.0,54.36,89.88,114.41],["NO2","Norway","Mining & quarrying",15.0,16.62,19.69,30.72],["NO2","Norway","Refineries",0.0,0.0,0.0,0.0],["NO2","Norway","Pharmaceuticals",13.14,13.95,15.48,20.99],["NO2","Norway","Petroleum terminals & offshore electrification",86.35,264.61,287.06,336.87],["NO2","Norway","Data centres",10.82,519.81,826.15,938.35],["NO2","Norway","Hydrogen / PtX",0.0,429.94,633.79,379.17],["NO3","Norway","Iron, steel & ferroalloys",0.0,0.0,0.01,0.01],["NO3","Norway","Pulp & paper",247.32,247.49,247.59,247.86],["NO3","Norway","Silicon smelters",314.61,337.63,352.66,372.04],["NO3","Norway","Chemicals & industrial gases",54.42,57.3,59.17,62.04],["NO3","Norway","Other non-ferrous metals",0.0,0.0,0.01,0.01],["NO3","Norway","Cement, lime, glass & minerals",16.05,16.9,17.47,18.31],["NO3","Norway","Food & beverages",0.0,0.09,0.17,0.3],["NO3","Norway","Wood products",0.0,0.02,0.04,0.06],["NO3","Norway","Aluminium",721.97,734.55,742.76,756.71],["NO3","Norway","Other manufacturing",0.0,15.37,25.43,48.34],["NO3","Norway","Mining & quarrying",0.0,0.0,0.0,0.02],["NO3","Norway","Refineries",0.0,0.0,0.0,0.0],["NO3","Norway","Pharmaceuticals",0.0,0,0,0],["NO3","Norway","Petroleum terminals & offshore electrification",203.93,241.94,266.76,284.53],["NO3","Norway","Data centres",117.94,169.11,217.16,264.6],["NO3","Norway","Hydrogen / PtX",0.0,343.49,567.78,800.84],["NO4","Norway","Iron, steel & ferroalloys",308.07,365.36,402.78,433.11],["NO4","Norway","Pulp & paper",0.0,0,0,0],["NO4","Norway","Silicon smelters",63.62,70.4,74.82,78.79],["NO4","Norway","Chemicals & industrial gases",20.02,68.29,99.82,132.11],["NO4","Norway","Other non-ferrous metals",0.0,0.07,0.12,0.16],["NO4","Norway","Cement, lime, glass & minerals",10.19,87.81,138.5,222.34],["NO4","Norway","Food & beverages",0.0,1.06,1.76,2.46],["NO4","Norway","Wood products",0.0,0.2,0.35,0.48],["NO4","Norway","Aluminium",365.26,384.49,397.03,406.74],["NO4","Norway","Other manufacturing",0.0,1.32,2.18,3.03],["NO4","Norway","Mining & quarrying",17.52,42.09,58.14,75.2],["NO4","Norway","Refineries",0.0,0.0,0.0,0.01],["NO4","Norway","Pharmaceuticals",0.0,0,0,0],["NO4","Norway","Petroleum terminals & offshore electrification",217.49,387.36,498.27,578.68],["NO4","Norway","Data centres",79.69,208.3,319.07,393.37],["NO4","Norway","Hydrogen / PtX",0.0,364.05,601.75,885.22],["NO5","Norway","Iron, steel & ferroalloys",43.96,50.04,63.36,99.84],["NO5","Norway","Pulp & paper",0.0,0,0,0],["NO5","Norway","Silicon smelters",0.0,0,0,0],["NO5","Norway","Chemicals & industrial gases",0.0,47.89,79.17,100.8],["NO5","Norway","Other non-ferrous metals",119.74,136.29,172.56,271.94],["NO5","Norway","Cement, lime, glass & minerals",0.0,0.0,0.0,0.0],["NO5","Norway","Food & beverages",0.0,0.0,0.0,0.0],["NO5","Norway","Wood products",0.0,0.0,0.0,0.0],["NO5","Norway","Aluminium",472.89,494.06,507.87,529.82],["NO5","Norway","Other manufacturing",0.0,12.22,20.19,25.72],["NO5","Norway","Mining & quarrying",0.0,0.0,0.0,0.0],["NO5","Norway","Refineries",69.42,109.2,149.94,221.18],["NO5","Norway","Pharmaceuticals",0.0,0,0,0],["NO5","Norway","Petroleum terminals & offshore electrification",300.23,473.58,532.62,591.37],["NO5","Norway","Data centres",0.0,76.5,128.56,159.95],["NO5","Norway","Hydrogen / PtX",0.0,178.62,272.4,201.68],["SE1","Sweden","Iron, steel & ferroalloys",39.13,302.47,599.62,729.03],["SE1","Sweden","Pulp & paper",172.93,201.9,232.87,250.27],["SE1","Sweden","Silicon smelters",0.0,0,0,0],["SE1","Sweden","Chemicals & industrial gases",12.25,19.31,25.55,29.3],["SE1","Sweden","Other non-ferrous metals",53.57,53.57,53.57,53.57],["SE1","Sweden","Cement, lime, glass & minerals",0.0,0.0,0.0,0.0],["SE1","Sweden","Food & beverages",0.0,0.0,0.0,0.0],["SE1","Sweden","Wood products",0.0,0.0,0.0,0.0],["SE1","Sweden","Aluminium",0.0,0,0,0],["SE1","Sweden","Other manufacturing",49.4,71.62,100.95,116.63],["SE1","Sweden","Mining & quarrying",524.3,1250.29,2112.44,2490.29],["SE1","Sweden","Refineries",0.0,0.0,0.0,0.0],["SE1","Sweden","Pharmaceuticals",0.0,0.0,0.0,0.0],["SE1","Sweden","Petroleum terminals & offshore electrification",0.0,0,0,0],["SE1","Sweden","Data centres",142.56,182.58,269.03,371.21],["SE1","Sweden","Hydrogen / PtX",0.0,2010.34,4246.77,7001.82],["SE2","Sweden","Iron, steel & ferroalloys",0.0,0.0,36.82,37.35],["SE2","Sweden","Pulp & paper",455.05,427.76,730.12,966.14],["SE2","Sweden","Silicon smelters",0.0,0,0,0],["SE2","Sweden","Chemicals & industrial gases",122.97,115.6,304.56,450.16],["SE2","Sweden","Other non-ferrous metals",0.0,0.0,0.0,0.0],["SE2","Sweden","Cement, lime, glass & minerals",0.0,0.0,0.0,0.0],["SE2","Sweden","Food & beverages",0.0,0.0,0.0,0.0],["SE2","Sweden","Wood products",0.0,0.0,0.0,0.0],["SE2","Sweden","Aluminium",202.51,190.36,202.51,202.51],["SE2","Sweden","Other manufacturing",13.42,11.95,97.66,104.02],["SE2","Sweden","Mining & quarrying",0.0,0.0,47.91,48.89],["SE2","Sweden","Refineries",0.0,0.0,0.0,0.0],["SE2","Sweden","Pharmaceuticals",0.0,0.0,0.0,0.0],["SE2","Sweden","Petroleum terminals & offshore electrification",0.0,0,0,0],["SE2","Sweden","Data centres",0.0,348.66,1050.73,1612.26],["SE2","Sweden","Hydrogen / PtX",0.0,0.0,1131.97,1522.06],["SE3","Sweden","Iron, steel & ferroalloys",388.2,525.33,525.33,553.97],["SE3","Sweden","Pulp & paper",1459.43,1759.76,2072.4,2324.26],["SE3","Sweden","Silicon smelters",0.0,0,0,0],["SE3","Sweden","Chemicals & industrial gases",274.25,417.31,539.72,646.51],["SE3","Sweden","Other non-ferrous metals",19.15,19.15,19.15,19.15],["SE3","Sweden","Cement, lime, glass & minerals",49.45,49.44,49.44,49.44],["SE3","Sweden","Food & beverages",0.0,0.0,0.0,0.0],["SE3","Sweden","Wood products",14.0,13.99,13.99,13.99],["SE3","Sweden","Aluminium",0.0,0,0,0],["SE3","Sweden","Other manufacturing",39.91,138.38,148.24,149.07],["SE3","Sweden","Mining & quarrying",53.68,297.7,565.35,740.78],["SE3","Sweden","Refineries",133.48,122.79,122.79,122.79],["SE3","Sweden","Pharmaceuticals",26.72,26.72,26.72,26.72],["SE3","Sweden","Petroleum terminals & offshore electrification",0.0,0,0,0],["SE3","Sweden","Data centres",117.31,679.36,2474.95,3752.08],["SE3","Sweden","Hydrogen / PtX",14.68,23.7,22.34,21.33],["SE4","Sweden","Iron, steel & ferroalloys",39.19,39.22,39.22,39.22],["SE4","Sweden","Pulp & paper",280.16,280.33,280.33,280.33],["SE4","Sweden","Silicon smelters",0.0,0,0,0],["SE4","Sweden","Chemicals & industrial gases",24.38,24.4,24.4,24.4],["SE4","Sweden","Other non-ferrous metals",7.07,7.09,7.09,7.09],["SE4","Sweden","Cement, lime, glass & minerals",18.16,18.18,18.18,18.18],["SE4","Sweden","Food & beverages",7.59,7.65,7.65,7.65],["SE4","Sweden","Wood products",0.0,0.04,0.04,0.04],["SE4","Sweden","Aluminium",0.0,0,0,0],["SE4","Sweden","Other manufacturing",0.0,0.18,0.18,0.18],["SE4","Sweden","Mining & quarrying",0.0,0.0,0.0,0.0],["SE4","Sweden","Refineries",0.0,0.0,0.0,0.0],["SE4","Sweden","Pharmaceuticals",0.0,0.0,0.0,0.0],["SE4","Sweden","Petroleum terminals & offshore electrification",0.0,0,0,0],["SE4","Sweden","Data centres",0.0,26.71,27.56,32.19],["SE4","Sweden","Hydrogen / PtX",0.0,0,0,0],["FI-S","Finland","Iron, steel & ferroalloys",38.66,77.71,133.54,142.95],["FI-S","Finland","Pulp & paper",1478.15,1478.15,1570.06,1570.06],["FI-S","Finland","Silicon smelters",0.0,0,0,0],["FI-S","Finland","Chemicals & industrial gases",367.15,738.0,1319.61,1408.97],["FI-S","Finland","Other non-ferrous metals",54.58,109.7,167.42,180.7],["FI-S","Finland","Cement, lime, glass & minerals",23.68,23.68,23.68,23.68],["FI-S","Finland","Food & beverages",35.08,35.08,48.59,48.59],["FI-S","Finland","Wood products",35.76,35.75,35.75,35.75],["FI-S","Finland","Aluminium",0.0,0,0,0],["FI-S","Finland","Other manufacturing",36.03,34.58,178.69,178.69],["FI-S","Finland","Mining & quarrying",6.65,6.65,8.28,8.28],["FI-S","Finland","Refineries",152.95,307.44,469.17,506.4],["FI-S","Finland","Pharmaceuticals",0.0,0.0,0.0,0.0],["FI-S","Finland","Petroleum terminals & offshore electrification",0.0,0,0,0],["FI-S","Finland","Data centres",138.81,1965.29,4385.89,2503.2],["FI-S","Finland","Hydrogen / PtX",0.0,1434.43,1468.58,10377.96],["FI-C","Finland","Iron, steel & ferroalloys",102.45,153.21,102.45,107.91],["FI-C","Finland","Pulp & paper",79.58,79.57,233.55,241.57],["FI-C","Finland","Silicon smelters",0.0,0,0,0],["FI-C","Finland","Chemicals & industrial gases",30.17,45.12,237.22,249.6],["FI-C","Finland","Other non-ferrous metals",167.19,250.04,167.19,176.1],["FI-C","Finland","Cement, lime, glass & minerals",0.0,0.0,0.0,0.0],["FI-C","Finland","Food & beverages",0.0,0.0,0.0,0.0],["FI-C","Finland","Wood products",0.0,0.0,0.0,0.0],["FI-C","Finland","Aluminium",0.0,0.0,94.74,99.67],["FI-C","Finland","Other manufacturing",7.62,9.8,32.71,33.89],["FI-C","Finland","Mining & quarrying",95.64,95.64,95.64,95.64],["FI-C","Finland","Refineries",0.0,0.0,0.0,0.0],["FI-C","Finland","Pharmaceuticals",0.0,0.0,0.0,0.0],["FI-C","Finland","Petroleum terminals & offshore electrification",0.0,0,0,0],["FI-C","Finland","Data centres",10.64,729.11,4044.11,952.19],["FI-C","Finland","Hydrogen / PtX",10.25,506.47,1603.83,11333.63],["FI-N","Finland","Iron, steel & ferroalloys",334.89,480.07,621.18,656.16],["FI-N","Finland","Pulp & paper",57.0,56.99,57.55,57.55],["FI-N","Finland","Silicon smelters",0.0,0,0,0],["FI-N","Finland","Chemicals & industrial gases",0.0,0.0,29.1,29.1],["FI-N","Finland","Other non-ferrous metals",0.0,0.0,0.0,0.0],["FI-N","Finland","Cement, lime, glass & minerals",0.0,0.0,0.0,0.0],["FI-N","Finland","Food & beverages",0.0,0.0,0.0,0.0],["FI-N","Finland","Wood products",0.0,0.0,0.0,0.0],["FI-N","Finland","Aluminium",0.0,0,0,0],["FI-N","Finland","Other manufacturing",0.0,0.0,0.94,0.94],["FI-N","Finland","Mining & quarrying",134.99,134.99,211.42,211.42],["FI-N","Finland","Refineries",0.0,0.0,0.0,0.0],["FI-N","Finland","Pharmaceuticals",0.0,0.0,0.0,0.0],["FI-N","Finland","Petroleum terminals & offshore electrification",0.0,0,0,0],["FI-N","Finland","Data centres",0.0,293.99,1673.58,386.83],["FI-N","Finland","Hydrogen / PtX",0.0,108.29,342.9,2423.2],["DK1","Denmark","Iron, steel & ferroalloys",0.0,0.0,0.0,0.0],["DK1","Denmark","Pulp & paper",12.64,22.96,22.96,22.96],["DK1","Denmark","Silicon smelters",0.0,0,0,0],["DK1","Denmark","Chemicals & industrial gases",14.33,33.12,33.12,33.12],["DK1","Denmark","Other non-ferrous metals",22.13,22.13,22.13,22.13],["DK1","Denmark","Cement, lime, glass & minerals",55.86,55.86,55.86,55.86],["DK1","Denmark","Food & beverages",91.14,215.09,215.09,215.09],["DK1","Denmark","Wood products",8.26,11.05,11.05,11.05],["DK1","Denmark","Aluminium",0.0,0,0,0],["DK1","Denmark","Other manufacturing",80.32,117.54,117.54,117.54],["DK1","Denmark","Mining & quarrying",13.3,13.3,13.3,13.3],["DK1","Denmark","Refineries",13.47,33.19,33.19,33.19],["DK1","Denmark","Pharmaceuticals",0.0,0.0,0.0,0.0],["DK1","Denmark","Petroleum terminals & offshore electrification",0.0,0,0,0],["DK1","Denmark","Data centres",110.14,1269.35,1269.35,1269.35],["DK1","Denmark","Hydrogen / PtX",0.0,5013.66,5013.66,5013.66],["DK2","Denmark","Iron, steel & ferroalloys",8.74,26.66,26.66,26.66],["DK2","Denmark","Pulp & paper",0.0,0.0,0.0,0.0],["DK2","Denmark","Silicon smelters",0.0,0,0,0],["DK2","Denmark","Chemicals & industrial gases",50.56,81.5,81.5,81.5],["DK2","Denmark","Other non-ferrous metals",0.0,0.0,0.0,0.0],["DK2","Denmark","Cement, lime, glass & minerals",8.13,8.13,8.13,8.13],["DK2","Denmark","Food & beverages",22.81,75.05,75.05,75.05],["DK2","Denmark","Wood products",0.0,0.0,0.0,0.0],["DK2","Denmark","Aluminium",0.0,0,0,0],["DK2","Denmark","Other manufacturing",5.69,8.97,8.97,8.97],["DK2","Denmark","Mining & quarrying",0.0,0.0,0.0,0.0],["DK2","Denmark","Refineries",22.33,38.01,38.01,38.01],["DK2","Denmark","Pharmaceuticals",41.92,51.58,51.58,51.58],["DK2","Denmark","Petroleum terminals & offshore electrification",0.0,0,0,0],["DK2","Denmark","Data centres",11.5,526.53,526.53,526.53],["DK2","Denmark","Hydrogen / PtX",0.0,1589.25,1589.25,1589.25],["IS","Iceland","Iron, steel & ferroalloys",132.68,235.17,235.17,248.06],["IS","Iceland","Pulp & paper",0.0,0.0,0.0,0.0],["IS","Iceland","Silicon smelters",58.92,104.43,104.43,110.16],["IS","Iceland","Chemicals & industrial gases",0.0,0.0,0.0,0.0],["IS","Iceland","Other non-ferrous metals",56.42,99.98,99.98,105.47],["IS","Iceland","Cement, lime, glass & minerals",0.0,0.0,0.0,0.0],["IS","Iceland","Food & beverages",0.0,0.0,0.0,0.0],["IS","Iceland","Wood products",0.0,0.0,0.0,0.0],["IS","Iceland","Aluminium",1487.9,1487.9,1487.9,1487.9],["IS","Iceland","Other manufacturing",0.0,0.0,0.0,0.0],["IS","Iceland","Mining & quarrying",0.0,0.0,0.0,0.0],["IS","Iceland","Refineries",0.0,0.0,0.0,0.0],["IS","Iceland","Pharmaceuticals",0.0,0,0,0],["IS","Iceland","Petroleum terminals & offshore electrification",0.0,0,0,0],["IS","Iceland","Data centres",78.15,278.48,278.48,523.25],["IS","Iceland","Hydrogen / PtX",0.0,0.0,0.0,1139.07]],"shares":{"Iron, steel & ferroalloys":[[0.25,0.3205,0.355],[0.2165,0.3205,0.4808],[0.167,0.305,0.467]],"Pulp & paper":[[0.1732,0.3511,0.5876],[0.15,0.248,0.337],[0.0754,0.1745,0.3514]],"Silicon smelters":[[0.4526,0.6848,0.8501],[0.396,0.6302,0.8163],[0.2521,0.4687,0.6955]],"Chemicals & industrial gases":[[0.1092,0.2456,0.4618],[0.0872,0.2019,0.3993],[0.0471,0.117,0.2586]],"Other non-ferrous metals":[[0.3127,0.5531,0.7719],[0.2693,0.4879,0.714],[0.1916,0.3793,0.6163]],"Cement, lime, glass & minerals":[[0.1163,0.2613,0.4848],[0.1049,0.2319,0.441],[0.0632,0.1497,0.3173]],"Food & beverages":[[0.0761,0.1796,0.3673],[0.058,0.1382,0.2923],[0.0375,0.0926,0.2115]],"Wood products":[[0.0769,0.1799,0.3666],[0.0533,0.1299,0.2793],[0.0352,0.0889,0.2066]],"Aluminium":[[0.2568,0.4847,0.722],[0.0,0.0,0.25],[0.0,0.0,0.0]],"Other manufacturing":[[0.1203,0.2676,0.4983],[0.0942,0.2141,0.4203],[0.0604,0.146,0.3169]],"Mining & quarrying":[[0.0881,0.2072,0.4152],[0.0696,0.1659,0.3457],[0.0407,0.1051,0.2444]],"Refineries":[[0.0375,0.1105,0.2617],[0.0261,0.0768,0.1857],[0.0171,0.0532,0.1388]],"Pharmaceuticals":[[0.0725,0.1948,0.425],[0.0567,0.1561,0.357],[0.0341,0.0995,0.2502]],"Petroleum terminals & offshore electrification":[[0.0725,0.1948,0.425],[0.0567,0.1561,0.357],[0.0341,0.0995,0.2502]],"Data centres":[[0.1071,0.2571,0.4833],[0.0837,0.209,0.4146],[0.0533,0.1436,0.318]],"Hydrogen / PtX":[[0.2263,0.4534,0.7077],[0.191,0.3933,0.6465],[0.1172,0.2737,0.52]]},"order":["Iron, steel & ferroalloys","Pulp & paper","Silicon smelters","Chemicals & industrial gases","Other non-ferrous metals","Cement, lime, glass & minerals","Food & beverages","Wood products","Aluminium","Other manufacturing","Mining & quarrying","Refineries","Pharmaceuticals","Petroleum terminals & offshore electrification","Data centres","Hydrogen / PtX"],"ev":{"Iron, steel & ferroalloys":[{"pub":[["Boldrini 2024ref25",0.185,0],["PaulusBorggrefe 2011",0.25,0],["BMVIT 2011",0.3205,0],["smartEn 2026",0.355,1],["SynErgie 2018",0.42,0]],"intv":0,"n":5,"nordic":1},{"pub":[["BMVIT 2011",0.128,0],["UBA 2015 (Steurer 2017 merged)",0.246,0],["VTT 2005",0.427,1],["ADEME 2017",0.642,0]],"intv":0,"n":4,"nordic":1},{"pub":[["Jernkontoret 2020",0.056,1],["VTT 2005",0.204,1],["UBA 2015",0.406,0],["ADEME 2017",0.65,0]],"intv":0,"n":4,"nordic":2}],"Pulp & paper":[{"pub":[],"intv":2,"n":2,"nordic":2},{"pub":[["FfE 2010",0.0405,0],["PowerCircle 2025",0.15,1],["VTT 2005",0.248,1],["UBA 2015",0.337,0],["ADEME 2017",0.5186,0]],"intv":0,"n":5,"nordic":2},{"pub":[["VTT 2005",0.0,1],["UBA 2015",0.177,0],["ADEME 2017",0.5186,0]],"intv":0,"n":3,"nordic":1}],"Silicon smelters":[{"pub":[["Steurer 2017",0.512,0],["ADEME 2017",0.79,0]],"intv":1,"n":3,"nordic":1},{"pub":[["Steurer 2017",0.512,0],["ADEME 2017",0.79,0]],"intv":1,"n":3,"nordic":1},{"pub":[["Steurer 2017",0.0,0],["ADEME 2017",0.79,0]],"intv":1,"n":3,"nordic":1}],"Chemicals & industrial gases":[{"pub":[["ADEME 2017",0.1331,0],["SynErgie 2018",0.3048,0]],"intv":0,"n":2,"nordic":0},{"pub":[["ADEME 2017",0.128,0],["VTT 2005",0.2951,1]],"intv":0,"n":2,"nordic":1},{"pub":[["VTT 2005",0.0275,1],["ADEME 2017",0.058,0]],"intv":0,"n":2,"nordic":1}],"Other non-ferrous metals":[{"pub":[],"intv":0,"n":0,"nordic":0},{"pub":[["BMVIT 2011",0.43,0],["ADEME 2017",0.479,0],["Steurer 2017",0.59,0]],"intv":0,"n":3,"nordic":0},{"pub":[["DNV 2026",0.4145,0],["ADEME 2017",0.479,0],["GALILEO 2025",0.67,0]],"intv":0,"n":3,"nordic":0}],"Cement, lime, glass & minerals":[{"pub":[["SynErgie 2018",0.125,0]],"intv":0,"n":1,"nordic":0},{"pub":[["ADEME 2017",0.2397,0],["SynErgie 2018",0.3208,0],["UBA 2015",0.4155,0]],"intv":0,"n":3,"nordic":0},{"pub":[["VTT 2005",0.2143,1],["ADEME 2017",0.2397,0]],"intv":0,"n":2,"nordic":1}],"Food & beverages":[{"pub":[["ADEME 2017",0.162,0]],"intv":0,"n":1,"nordic":0},{"pub":[["Petersen 2012",0.078,1],["Goli 2011",0.0975,0],["ADEME 2017",0.156,0]],"intv":0,"n":3,"nordic":1},{"pub":[["ADEME 2017",0.0765,0],["Goli 2011",0.186,0]],"intv":0,"n":2,"nordic":0}],"Wood products":[{"pub":[["ADEME 2017",0.2147,0],["smartEn 2026",0.25,1]],"intv":0,"n":2,"nordic":1},{"pub":[["Kjellander 2020",0.042,1],["BMVIT 2011",0.0975,0]],"intv":0,"n":2,"nordic":1},{"pub":[["ADEME 2017",0.1253,0]],"intv":0,"n":1,"nordic":0}],"Aluminium":[{"pub":[],"intv":0,"n":0,"nordic":0},{"pub":[["UBA 2015",0.316,0],["Steurer 2017",0.95,0]],"intv":0,"n":2,"nordic":0,"revised":1},{"pub":[["Landsvirkjun 2023",0.097,1],["UBA 2015",0.2085,0]],"intv":0,"n":2,"nordic":1,"revised":1}],"Other manufacturing":[{"pub":[["ADEME 2017",0.3354,0]],"intv":0,"n":1,"nordic":0},{"pub":[["Energimyndigheten 2025",0.125,1],["ADEME 2017",0.3392,0]],"intv":0,"n":2,"nordic":1},{"pub":[["ADEME 2017",0.3206,0]],"intv":0,"n":1,"nordic":0}],"Mining & quarrying":[{"pub":[["Boliden Aitik (smartEn 2026)",0.225,1]],"intv":0,"n":1,"nordic":1},{"pub":[["Meyer 2016",0.06,0],["Rainy River (New Gold)",0.407,0]],"intv":0,"n":2,"nordic":0},{"pub":[],"intv":0,"n":0,"nordic":0}],"Refineries":[{"pub":[],"intv":0,"n":0,"nordic":0},{"pub":[["UBA 2015",0.0,0]],"intv":0,"n":1,"nordic":0},{"pub":[],"intv":0,"n":0,"nordic":0}],"Pharmaceuticals":[{"pub":[],"intv":0,"n":0,"nordic":0},{"pub":[],"intv":0,"n":0,"nordic":0},{"pub":[],"intv":0,"n":0,"nordic":0}],"Petroleum terminals & offshore electrification":[{"pub":[],"intv":0,"n":0,"nordic":0},{"pub":[],"intv":0,"n":0,"nordic":0},{"pub":[],"intv":0,"n":0,"nordic":0}],"Data centres":[{"pub":[["ADEME 2017",0.1031,0]],"intv":0,"n":1,"nordic":0},{"pub":[["Radovanovic 2022",0.08,0]],"intv":0,"n":1,"nordic":0},{"pub":[],"intv":0,"n":0,"nordic":0}],"Hydrogen / PtX":[{"pub":[],"intv":0,"n":0,"nordic":0},{"pub":[],"intv":1,"n":1,"nordic":1},{"pub":[],"intv":0,"n":0,"nordic":0}]}};
+const SECTORS = DATA.order;
+const ALLSEC = [...SECTORS];
+const SHORT = {'Iron, steel & ferroalloys':'Iron & steel','Pulp & paper':'Pulp & paper','Silicon smelters':'Silicon','Chemicals & industrial gases':'Chemicals','Other non-ferrous metals':'Other non-ferrous','Cement, lime, glass & minerals':'Cement & minerals','Food & beverages':'Food & bev.','Wood products':'Wood','Aluminium':'Aluminium','Other manufacturing':'Other mfg.','Mining & quarrying':'Mining','Refineries':'Refineries','Pharmaceuticals':'Pharma','Petroleum terminals & offshore electrification':'Petroleum & offshore','Data centres':'Data centres','Hydrogen / PtX':'Hydrogen / PtX','Aquaculture (land-based fish farms)':'Aquaculture','Carbon capture / DAC':'Carbon capture'};
+const FORWARD = new Set(['Data centres','Hydrogen / PtX']);
+const NEWSEC = {'Data centres':'dc','Hydrogen / PtX':'h2','Petroleum terminals & offshore electrification':'oth','Aquaculture (land-based fish farms)':'oth','Carbon capture / DAC':'oth'};
+const CC = {Norway:'NO',Sweden:'SE',Finland:'FI',Denmark:'DK',Iceland:'IS'};
+const CNAME = {NO:'Norway',SE:'Sweden',FI:'Finland',DK:'Denmark',IS:'Iceland'};
+const ZONES = ['NO1','NO2','NO3','NO4','NO5','SE1','SE2','SE3','SE4','FI-N','FI-C','FI-S','DK1','DK2','IS'];
+const ZNAME = {'FI-N':'FI North','FI-C':'FI Central','FI-S':'FI South'};
+const zn = k => ZNAME[k]||k;
+const DUR = ['up to 1 hour','1–4 hours','more than 4 hours'];
+const DURS = ['≤ 1 h','1–4 h','> 4 h'];
+const ROWS = DATA.mw.map(r=>({zone:r[0],ctry:CC[r[1]],sec:r[2],mw:[r[3],r[4],r[5],r[6]]}));
+
+const DEF = {year:2040,dur:1,area:'ALL',sc:{NO:1,SE:1,FI:1,DK:1,IS:1},pos:0,dc:1,h2:1,lf:0.5,design:0,rho:0.5};
+let S = structuredClone(DEF);
+
+/* ---------- model ---------- */
+function tier(sec,d){
+  const e=DATA.ev[sec]; if(!e) return 'na';
+  if(FORWARD.has(sec)) return 'thin';
+  return e[d].n>=2?'strong':'thin';
+}
+function shareOf(sec,d,pos){
+  const t=DATA.shares[sec]; if(!t) return null;
+  const [l,c,h]=t[d]; return pos<0 ? c+pos*(c-l) : c+pos*(h-c);
+}
+function inArea(z,ctry,area){
+  if(area==='ALL') return true;
+  if(area.startsWith('C:')) return ctry===area.slice(2);
+  return z===area.slice(2);
+}
+function loadOf(r,st){
+  const base=r.mw[0];
+  if(st.year===2024) return {b:base,g:0};
+  let L=r.mw[1+st.sc[r.ctry]];
+  if(r.sec==='Data centres') L*=st.dc;
+  if(r.sec==='Hydrogen / PtX') L*=st.h2*0.5/st.lf;
+  const g=Math.max(0,L-base); return {b:L-g,g};
+}
+function compute(st,dur=st.dur){
+  const out=[]; let total=0, load=0;
+  for(const r of ROWS){
+    if(!inArea(r.zone,r.ctry,st.area)) continue;
+    const {b,g}=loadOf(r,st); const L=b+g; if(L<=0) continue;
+    const sh=shareOf(r.sec,dur,st.pos);
+    const f = sh==null?0 : b*sh + g*Math.max(sh,st.design/100);
+    out.push({...r,load:L,b,g,share:sh,flex:f,tier:tier(r.sec,dur)});
+    total+=f; load+=L;
+  }
+  return {rows:out,total,load};
+}
+function group(rows,key){const m={};for(const r of rows){const k=r[key];m[k]=m[k]||{load:0,flex:0,b:0,g:0};m[k].load+=r.load;m[k].flex+=r.flex;m[k].b+=r.b;m[k].g+=r.g}return m}
+
+/* ---------- Monte Carlo (fixed seed) ---------- */
+const N=4000;
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=rng(20261105);
+function gauss(){let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const ZC=Float64Array.from({length:N},gauss);
+const ZI=SECTORS.map(()=>Float64Array.from({length:N},gauss));
+const logit=p=>Math.log(p/(1-p)), sig=x=>1/(1+Math.exp(-x)), clamp=p=>Math.min(.995,Math.max(.002,p));
+function simulate(st,dur=st.dur){
+  const g=group(compute(st,dur).rows,'sec'); const a=Math.sqrt(st.rho), b=Math.sqrt(1-st.rho);
+  const tot=new Float64Array(N);
+  SECTORS.forEach((sec,j)=>{
+    const L=g[sec]; if(!L) return;
+    if(DATA.shares[sec][dur][2]<.001) return;
+    const [l,c,h]=DATA.shares[sec][dur].map(clamp); const mu=logit(c);
+    const sl=Math.max(.01,(mu-logit(l))/0.6745), sh=Math.max(.01,(logit(h)-mu)/0.6745);
+    const dz=st.design/100, zi=ZI[j];
+    for(let i=0;i<N;i++){const z=a*ZC[i]+b*zi[i]; const s=sig(mu+z*(z<0?sl:sh)); tot[i]+=L.b*s+L.g*Math.max(s,dz);}
+  });
+  const s=Array.from(tot).sort((x,y)=>x-y); const q=p=>s[Math.min(N-1,Math.floor(p*N))];
+  return {draws:s,p5:q(.05),p25:q(.25),p50:q(.5),p75:q(.75),p95:q(.95)};
+}
+
+/* ---------- helpers ---------- */
+const FIGH={}; const HH=(k,d)=>FIGH[k]||d;
+const fmt=mw=>mw>=995?(mw/1000).toFixed(1)+'\u00a0GW':Math.round(mw)+'\u00a0MW';
+const fmtGW=mw=>(mw/1000).toFixed(1);
+const pct=x=>Math.round(x*100)+' %';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const W=id=>Math.max(300,document.getElementById(id).clientWidth);
+const areaName=a=>a==='ALL'?'Nordic':a.startsWith('C:')?CNAME[a.slice(2)]:a==='Z:IS'?'Icelandic':zn(a.slice(2));
+function hatch(id){return `<defs><pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" style="fill:var(--thin)"/><line x1="0" y1="0" x2="0" y2="5" style="stroke:var(--thin-line);stroke-width:1.2"/></pattern></defs>`}
+function tfill(t,h){return t==='thin'?`style="fill:url(#${h})"`:`class="t-${t}"`}
+function ticks(max,n=5){const raw=max/n,mag=Math.pow(10,Math.floor(Math.log10(raw||1)));const st=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw);const out=[];for(let v=0;v<=max+1e-9;v+=st)out.push(v);return out}
+
+/* ---------- renderers ---------- */
+function renderHero(){
+  const res=compute(S), mc=simulate(S);
+  const ref=compute({...S,year:2024,design:0}).total;
+  const byT=group(res.rows,'tier');
+  const nm=areaName(S.area);
+  document.getElementById('headline').innerHTML =
+    `${esc(nm)} large loads, ${S.year}: about <strong>${fmt(res.total)}</strong> can be held back for ${DUR[S.dur]}`;
+  const thin=(byT.thin||{flex:0}).flex;
+  let sub=`That is ${pct(res.total/res.load)} of ${fmt(res.load)} large load. The evidence spread puts it between ${fmt(mc.p25)} and ${fmt(mc.p75)} (middle half). ${pct(thin/res.total||0)} rests on thin evidence.`;
+  document.getElementById('subline').textContent=sub;
+
+  const w=W('ch-hero'), h=118, x0=0, x1=w-10, top=34, bh=36;
+  const max=Math.max(mc.p95,res.total,ref)*1.06; const X=v=>x0+(x1-x0)*v/max;
+  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Flexible load by evidence strength with uncertainty range">${hatch('hh')}`;
+  let cx=0;
+  for(const t of ['strong','thin']){
+    const v=(byT[t]||{flex:0}).flex; if(v<=0) continue;
+    const x=X(cx), ww=X(cx+v)-x;
+    svg+=`<rect x="${x}" y="${top}" width="${Math.max(0,ww-1)}" height="${bh}" ${tfill(t,'hh')} data-tip="<b>${{strong:'Moderate to strong',thin:'Thin'}[t]} evidence</b><br>${fmt(v)} (${pct(v/res.total)})"/>`;
+    if(ww>48) svg+=`<text x="${x+6}" y="${top+bh/2+4}" class="${t==='strong'?'ondark':''}" style="pointer-events:none">${fmt(v)}</text>`;
+    cx+=v;
+  }
+  const wy=top+bh+16;
+  svg+=`<line class="whisk" x1="${X(mc.p5)}" x2="${X(mc.p95)}" y1="${wy}" y2="${wy}"/><line class="whisk2" x1="${X(mc.p25)}" x2="${X(mc.p75)}" y1="${wy}" y2="${wy}"/>`;
+  svg+=`<text x="${X(mc.p5)}" y="${wy+16}" text-anchor="middle" class="mut small">${fmtGW(mc.p5)}</text><text x="${X(mc.p95)}" y="${wy+16}" text-anchor="middle" class="mut small">${fmtGW(mc.p95)} GW</text>`;
+  if(S.year===2040){const xr=X(ref);svg+=`<line class="ref" x1="${xr}" x2="${xr}" y1="${top-10}" y2="${top+bh+4}"/><text x="${xr}" y="${top-14}" text-anchor="middle" class="mut small">2024: ${fmt(ref)}</text>`}
+  svg+=`</svg>`; document.getElementById('ch-hero').innerHTML=svg;
+}
+
+function renderWaterfall(){
+  const el=document.getElementById('ch-wf');
+  if(S.year===2024){el.innerHTML='<p class="empty">Switch the year to 2040 to see how the flexible load grows.</p>';return}
+  const a=compute({...S,year:2024,design:0}).rows, nd=compute({...S,design:0}).rows, full=compute(S).total;
+  const sum=(rows,f)=>rows.filter(f).reduce((s,r)=>s+r.flex,0);
+  const v24=sum(a,()=>true);
+  const step=k=>sum(nd,r=>(NEWSEC[r.sec]||'ex')===k)-sum(a,r=>(NEWSEC[r.sec]||'ex')===k);
+  const items=[['2024',v24,'tot'],['Existing industry',step('ex')],['Data centres',step('dc')],['Hydrogen / PtX',step('h2')],['Offshore & other new',step('oth')],['Flexibility by design',full-sum(nd,()=>true)],['2040',full,'tot']].filter(it=>!(window.EXPORT&&it[0]==='Flexibility by design'&&Math.abs(it[1])<1));
+  const w=W('ch-wf'), h=HH('wf',250), l=46, b=40, t=20, n=items.length, bw=(w-l)/n;
+  let run=0, mx=0, mn=0; items.forEach(([,v,k])=>{if(k)mx=Math.max(mx,v);else{run+=v;mx=Math.max(mx,v24+run)}}); run=0;
+  const Y=v=>t+(h-t-b)*(1-(v-mn)/(mx*1.08-mn));
+  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Waterfall from 2024 to 2040">`;
+  ticks(mx*1.08,4).forEach(v=>{svg+=`<line class="grid" x1="${l}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" class="mut small">${fmtGW(v)}</text>`});
+  svg+=`<text x="0" y="${t-6}" class="mut small">GW</text>`;
+  let level=0;
+  items.forEach(([lab0,v,k],i)=>{ let lab=lab0;
+    const x=l+i*bw+bw*.18, ww=bw*.64; let y0,y1,cls;
+    const fr=window.WFP==null?1:Math.max(0,Math.min(1,window.WFP-i));
+    if(k){y0=0;y1=v*fr;level=v;cls='t-strong'} else {y0=level;y1=level+v*fr;level+=v;cls=v>=0?'t-partial':''}
+    const top=Y(Math.max(y0,y1)), hh=Math.abs(Y(y0)-Y(y1));
+    if(fr<=0){ /* not yet drawn */ } else {
+    svg+=`<rect x="${x}" y="${top}" width="${ww}" height="${Math.max(hh,v?1:0)}" class="${cls}" ${!k&&v<0?'style="fill:var(--neg)"':''} data-tip="<b>${esc(lab0)}</b><br>${k?'':(v>=0?'+':'')}${fmt(v)}"/>`;
+    if(fr>=1){svg+=`<text x="${x+ww/2}" y="${top-5}" text-anchor="middle" class="small wv">${k?'':(v>=0?'+':'−')}${fmtGW(Math.abs(v))}</text>`;
+    if(i<n-1&&!items[i+1][2]||i<n-2) svg+=`<line x1="${x+ww}" x2="${x+bw}" y1="${Y(level)}" y2="${Y(level)}" class="ax"/>`;}}
+    if(bw<78) lab=['2024','Industry','Data c.','H₂','Other new','Design','2040'][i];
+    const words=lab.split(' '); const l1=words.length>1&&lab.length>12?words.slice(0,Math.ceil(words.length/2)).join(' '):lab, l2=l1===lab?'':words.slice(Math.ceil(words.length/2)).join(' ');
+    svg+=`<text x="${x+ww/2}" y="${h-b+16}" text-anchor="middle" class="small">${esc(l1)}</text>${l2?`<text x="${x+ww/2}" y="${h-b+30}" text-anchor="middle" class="small">${esc(l2)}</text>`:''}`;
+  });
+  svg+=`</svg>`; el.innerHTML=svg;
+}
+
+const GEO = {"w":440,"h":388,"zones":{"NO1":{"d":"M218.4,278.3L214.4,277.2L211.6,268.2L208.2,276.1L201.5,280.6L201.5,280.6L197.8,269.3L189.5,260.3L180.9,245.7L180.9,245.7L188.0,231.0L182.2,215.3L182.2,215.3L193.5,208.5L209.9,200.6L231.5,204.0L231.5,204.0L232.9,222.0L232.3,235.5L235.1,249.1L230.2,260.3L225.1,271.6L218.4,278.3Z","lab":[211.4,237.8],"anchor":null},"NO2":{"d":"M201.5,280.6L191.4,289.6L178.6,299.7L166.8,303.6L155.7,293.0L152.6,281.7L157.0,275.0L150.6,271.6L150.6,271.6L168.7,263.7L180.9,245.7L180.9,245.7L189.5,260.3L197.8,269.3L201.5,280.6Z","lab":[175.6,284.0],"anchor":null},"NO3":{"d":"M157.6,209.6L169.2,201.7L179.3,196.1L187.4,188.2L197.6,178.1L208.4,169.1L220.2,154.4L228.4,147.7L234.3,142.0L234.3,142.0L255.2,143.2L255.2,143.2L252.1,158.9L244.0,168.0L233.8,177.0L231.5,204.0L231.5,204.0L209.9,200.6L193.5,208.5L182.2,215.3L182.2,215.3L172.0,211.9L157.6,209.6Z","lab":[215.5,180.3],"anchor":null},"NO4":{"d":"M234.3,142.0L239.7,125.1L247.5,109.4L253.1,93.6L261.8,77.8L270.0,62.1L281.7,48.6L289.8,37.3L300.3,32.8L311.2,26.0L326.3,14.8L340.6,8.0L357.4,11.4L382.7,23.8L384.8,37.7L374.0,54.2L374.0,54.2L365.5,41.8L361.0,31.7L354.7,35.0L347.8,39.5L349.0,55.3L344.0,64.3L333.5,59.8L320.1,56.4L309.8,50.8L306.5,54.0L306.5,54.0L299.0,66.6L287.5,67.7L286.3,79.0L273.9,89.1L266.3,116.1L257.1,131.9L255.2,143.2L255.2,143.2L234.3,142.0Z","lab":[324.2,38.4],"anchor":null},"NO5":{"d":"M150.6,271.6L150.5,249.1L152.0,235.5L154.1,222.0L157.6,209.6L157.6,209.6L172.0,211.9L182.2,215.3L182.2,215.3L188.0,231.0L180.9,245.7L180.9,245.7L168.7,263.7L150.6,271.6Z","lab":[166.6,236.7],"anchor":null},"SE1":{"d":"M306.5,54.0L315.0,62.1L323.0,67.7L334.5,79.0L336.9,95.9L341.4,109.4L346.2,126.7L346.2,126.7L334.9,128.5L328.0,133.0L323.2,140.9L322.8,146.5L322.8,146.5L294.4,131.9L266.3,116.1L266.3,116.1L273.9,89.1L286.3,79.0L287.5,67.7L299.0,66.6L306.5,54.0Z","lab":[304.1,100.4],"anchor":null},"SE2":{"d":"M322.8,146.5L320.0,156.7L314.5,172.5L305.1,180.3L299.4,186.0L291.9,199.5L285.9,206.2L284.2,219.8L285.8,235.5L288.3,244.5L288.3,244.5L261.8,237.8L232.3,235.5L232.3,235.5L232.9,222.0L231.5,204.0L233.8,177.0L244.0,168.0L252.1,158.9L255.2,143.2L257.1,131.9L266.3,116.1L266.3,116.1L294.4,131.9L322.8,146.5Z","lab":[272.0,186.0],"anchor":null},"SE3":{"d":"M288.3,244.5L298.6,250.2L306.0,262.6L306.6,272.7L296.7,282.8L287.5,287.3L282.0,298.6L281.1,312.1L280.8,324.5L280.8,324.5L267.9,323.4L249.6,323.4L231.0,327.9L231.0,327.9L227.7,318.9L224.5,309.9L221.6,296.4L217.6,281.7L218.4,278.3L218.4,278.3L225.1,271.6L230.2,260.3L235.1,249.1L232.3,235.5L232.3,235.5L261.8,237.8L288.3,244.5Z","lab":[257.2,276.1],"anchor":null},"SE4":{"d":"M280.8,324.5L279.2,334.7L273.1,344.8L261.8,344.8L253.0,349.3L251.6,361.7L241.3,362.8L235.0,360.6L235.8,354.9L231.6,345.9L234.4,338.0L231.0,327.9L231.0,327.9L249.6,323.4L267.9,323.4L280.8,324.5Z","lab":[249.3,340.3],"anchor":null},"FI-N":{"d":"M346.2,126.7L360.8,145.4L354.1,151.1L354.1,151.1L373.1,155.6L389.8,152.2L403.8,149.9L403.8,149.9L402.5,136.4L393.7,122.9L394.0,104.9L384.6,86.8L376.4,73.3L373.6,64.3L374.0,54.2L374.0,54.2L365.5,41.8L361.0,31.7L354.7,35.0L347.8,39.5L349.0,55.3L344.0,64.3L333.5,59.8L320.1,56.4L309.8,50.8L306.5,54.0L306.5,54.0L315.0,62.1L323.0,67.7L334.5,79.0L336.9,95.9L341.4,109.4L346.2,126.7Z","lab":[361.3,95.9],"anchor":null},"FI-C":{"d":"M354.1,151.1L349.4,158.9L342.2,171.3L335.2,179.2L327.9,187.1L327.6,204.0L328.9,211.9L328.9,211.9L351.7,213.0L377.6,209.6L403.4,207.4L429.4,206.2L429.4,206.2L432.0,196.1L418.1,177.0L408.9,163.4L403.8,149.9L403.8,149.9L389.8,152.2L373.1,155.6L354.1,151.1Z","lab":[375.0,182.6],"anchor":null},"FI-S":{"d":"M328.9,211.9L331.7,224.3L331.7,235.5L334.8,244.5L339.9,251.3L346.4,259.2L352.3,261.4L363.0,256.9L373.8,253.6L384.4,250.2L394.0,247.9L403.6,245.7L411.7,236.7L421.4,226.5L427.3,215.3L429.4,206.2L429.4,206.2L403.4,207.4L377.6,209.6L351.7,213.0L328.9,211.9Z M312.8,254.7L314.6,248.6L320.2,249.1L322.8,253.6L319.2,258.1L314.7,257.6Z","lab":[375.4,235.5],"anchor":null},"DK1":{"d":"M179.5,373.0L179.9,361.7L173.9,358.3L175.5,348.2L176.1,335.8L183.5,323.4L193.4,322.3L200.2,313.3L208.9,308.8L207.2,316.6L204.7,326.8L203.4,335.8L210.8,338.0L207.9,343.7L201.3,348.2L198.4,353.8L192.9,359.4L193.7,366.2L190.7,370.7L194.4,374.1Z M194.8,359.4L204.5,358.3L207.9,363.9L206.3,369.6L198.6,369.6L193.7,366.2Z","lab":[156.6,353.8],"anchor":[185.0,348.2]},"DK2":{"d":"M212.3,354.9L216.4,348.2L227.9,345.9L231.6,348.2L231.3,356.1L229.1,363.9L223.8,367.3L219.3,367.3L213.6,366.2L211.3,360.6Z M211.3,371.8L221.7,371.8L224.8,375.2L222.0,380.4L211.0,377.5Z M257.9,365.1L263.7,367.3L263.1,370.9L257.9,368.9Z","lab":[247.4,383.1],"anchor":[221.0,359.4]},"IS":{"d":"M26.1,172.5L36.9,164.6L34.0,158.9L22.0,149.9L43.2,144.3L23.6,134.2L45.3,113.9L51.2,112.8L56.7,125.1L70.1,120.6L89.1,118.4L109.1,111.6L120.5,116.1L125.3,138.7L110.9,158.9L87.7,172.5L70.1,181.5L51.1,178.1L33.4,171.3Z","lab":[73.9,146.5],"anchor":null}},"borders":"M306.5,54.0L299.0,66.6L287.5,67.7L286.3,79.0L273.9,89.1L266.3,116.1L257.1,131.9L255.2,143.2L252.1,158.9L244.0,168.0L233.8,177.0L231.5,204.0L232.9,222.0L232.3,235.5L235.1,249.1L230.2,260.3L225.1,271.6L218.4,278.3 M374.0,54.2L365.5,41.8L361.0,31.7L354.7,35.0L347.8,39.5L349.0,55.3L344.0,64.3L333.5,59.8L320.1,56.4L309.8,50.8L306.5,54.0 M306.5,54.0L315.0,62.1L323.0,67.7L334.5,79.0L336.9,95.9L341.4,109.4L346.2,126.7","isFrame":[14.0,103.6,119.3,85.9],"seas":[["Norwegian Sea",153.1,93.6,0],["North Sea",129.0,312.1,0],["Baltic Sea",314.6,325.6,0],["Gulf of Bothnia",309.2,210.8,-68]]};
+function drawMap(o){
+  // o: {z:{zone:value}, max, gid, legend, tip:k=>html, aria}
+  const G=GEO, LH=46, H=G.h+LH, max=o.max||1, op=v=>.1+.9*v/max;
+  let svg=`<svg viewBox="0 0 ${G.w} ${H}" role="group" aria-label="${o.aria}">
+    <defs><linearGradient id="${o.gid}"><stop offset="0" style="stop-color:var(--strong);stop-opacity:.1"/><stop offset="1" style="stop-color:var(--strong);stop-opacity:1"/></linearGradient></defs>`;
+  G.seas.forEach(([n,x,y,r])=>svg+=`<text x="${x}" y="${y}" text-anchor="middle" transform="rotate(${r} ${x} ${y})" class="mut sea">${n}</text>`);
+  const [fx,fy,fw,fh]=G.isFrame;
+  svg+=`<rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="4" style="fill:none;stroke:var(--rule);stroke-dasharray:3 3"/><text x="${fx+4}" y="${fy+fh+12}" class="mut sea">Iceland, moved closer</text>`;
+  ZONES.forEach(k=>{
+    const v=o.z[k]||0;
+    svg+=`<g class="zone" tabindex="0" role="button" aria-pressed="${S.area==='Z:'+k}" aria-label="${zn(k)}: ${fmt(v)}" data-zone="${k}" data-tip="${esc(o.tip(k))}"><path d="${G.zones[k].d}" style="fill:var(--strong);fill-opacity:${op(v)}"/></g>`;
+  });
+  svg+=`<path d="${G.borders}" style="fill:none;stroke:var(--sheet);stroke-width:2.6;stroke-linejoin:round;pointer-events:none"/>`;
+  if(S.area.startsWith('Z:')) svg+=`<path d="${G.zones[S.area.slice(2)].d}" style="fill:none;stroke:var(--mod);stroke-width:2.5;stroke-linejoin:round;pointer-events:none"/>`;
+  else if(S.area.startsWith('C:')) ZONES.filter(k=>k.slice(0,2)===S.area.slice(2)).forEach(k=>svg+=`<path d="${G.zones[k].d}" style="fill:none;stroke:var(--mod);stroke-width:2;stroke-linejoin:round;pointer-events:none"/>`);
+  ZONES.forEach(k=>{
+    const g=G.zones[k], v=o.z[k]||0, [x,y]=g.lab, c=!g.anchor&&op(v)>.55?'ondark':'';
+    if(g.anchor) svg+=`<line x1="${g.anchor[0]}" y1="${g.anchor[1]}" x2="${x}" y2="${y-10}" style="stroke:var(--muted);stroke-width:.8;pointer-events:none"/>`;
+    svg+=`<text x="${x}" y="${y-1}" text-anchor="middle" class="zl ${c}">${zn(k)}</text><text x="${x}" y="${y+10}" text-anchor="middle" class="zv ${c}">${fmt(v)}</text>`;
+  });
+  const ly=G.h+16, lw=150;
+  svg+=`<rect x="${G.w-lw-8}" y="${ly}" width="${lw}" height="8" rx="2" style="fill:url(#${o.gid})"/><text x="${G.w-lw-8}" y="${ly+21}" class="mut small">0</text><text x="${G.w-8}" y="${ly+21}" text-anchor="end" class="mut small">${fmt(max)}</text><text x="${G.w-lw-14}" y="${ly+8}" text-anchor="end" class="mut small">${o.legend}</text>`;
+  return svg+`</svg>`;
+}
+const MAPNOTE='<p class="note">Stylised zones, not exact borders. Click a zone to filter; click it again for all Nordic.</p>';
+function renderTiles(ov){
+  const res=compute({...S,area:'ALL'}); const g=ov?ov.z:group(res.rows,'zone');
+  const z={}; ZONES.forEach(k=>z[k]=(g[k]||{flex:0}).flex);
+  const max=ov?ov.max:Math.max(...Object.values(z));
+  const svg=drawMap({z,max,gid:'mapscale',legend:'Flexible load',aria:'Map of flexible load by bidding zone; select a zone to filter',
+    tip:k=>{const v=g[k]||{flex:0,load:0};return `<b>${zn(k)}</b><br>${fmt(v.flex)} flexible of ${fmt(v.load)} large load (${pct(v.flex/v.load||0)})`}});
+  document.getElementById('ch-tiles').innerHTML=svg+(window.EXPORT?'':MAPNOTE);
+}
+
+/* typical operating load, straight from the workbook (2024 and 2040 main scenario) */
+function loadTable(st){
+  // [2024 from the plant register, 2040 for the scenario and lever settings in st]
+  const t={};
+  for(const r of ROWS){const k=r.zone, l=loadOf(r,{...st,year:2040});t[k]=t[k]||{};t[k][r.sec]=[r.mw[0],l.b+l.g]}
+  return t;
+}
+function renderLoad(){
+  const LOADT=loadTable(S), yi=S.year===2024?0:1, z={};
+  ZONES.forEach(k=>z[k]=Object.values(LOADT[k]||{}).reduce((s,v)=>s+v[yi],0));
+  const top=k=>Object.entries(LOADT[k]||{}).sort((a,b)=>b[1][yi]-a[1][yi]).slice(0,3).filter(e=>e[1][yi]>0).map(e=>`${esc(SHORT[e[0]])}: ${fmt(e[1][yi])}`).join('<br>');
+  const tot=k=>Object.values(LOADT[k]||{}).reduce((s,v)=>[s[0]+v[0],s[1]+v[1]],[0,0]);
+  document.getElementById('ch-lmap').innerHTML=drawMap({z,max:Math.max(...Object.values(z)),gid:'loadscale',legend:`Typical load ${S.year}`,aria:'Map of typical operating load by bidding zone',
+    tip:k=>{const [a,b]=tot(k);return `<b>${zn(k)}</b><br>2024: ${fmt(a)}<br>2040: ${fmt(b)}<br><span style="opacity:.8">Largest in ${S.year}:</span><br>${top(k)}`}})+MAPNOTE;
+  // industry breakdown for the selected area
+  const sec={};
+  for(const r of ROWS){ if(!inArea(r.zone,r.ctry,S.area)) continue; const v=LOADT[r.zone][r.sec]; sec[r.sec]=sec[r.sec]||[0,0]; sec[r.sec][0]+=v[0]; sec[r.sec][1]+=v[1]; }
+  const list=SECTORS.filter(s=>sec[s]&&(sec[s][0]>0||sec[s][1]>0)).sort((a,b)=>sec[b][1]-sec[a][1]);
+  const T=list.reduce((s,k)=>[s[0]+sec[k][0],s[1]+sec[k][1]],[0,0]);
+  const ch40=S.dc!==DEF.dc||S.h2!==DEF.h2||S.lf!==DEF.lf||Object.keys(S.sc).some(k=>S.sc[k]!==DEF.sc[k]);
+  document.getElementById('l40lab').innerHTML=ch40?'2040, <span style="color:var(--mod);font-weight:600">your settings</span>':'2040, main scenario';
+  document.getElementById('ltot').innerHTML=`<b>${esc(areaName(S.area))}:</b> ${fmt(T[0])} in 2024 → ${fmt(T[1])} in 2040`;
+  const w=W('ch-lbars'), narrow=w<520, lw=narrow?110:200, rh=27, t=6, h=t+rh*list.length+4, max=Math.max(...list.map(k=>Math.max(...sec[k])))||1, X=v=>lw+(w-lw-70)*v/max;
+  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Typical operating load by industry, 2024 and 2040">`;
+  list.forEach((k,i)=>{const y=t+i*rh, [a,b]=sec[k], ch=a>0?`${b>=a?'+':'−'}${Math.round(Math.abs(b/a-1)*100)} %`:'new';
+    const tip=`<b>${esc(k)}</b><br>2024: ${fmt(a)}<br>2040: ${fmt(b)} (${ch})`;
+    svg+=`<text x="${lw-10}" y="${y+13}" text-anchor="end" class="${narrow?'small':''}">${esc(narrow?SHORT[k]:k.replace(' & offshore electrification',' & offshore'))}</text>`;
+    svg+=`<rect x="${lw}" y="${y+1}" width="${Math.max(a>0?1:0,X(a)-lw)}" height="8" style="fill:var(--y24)" data-tip="${esc(tip)}"/>`;
+    svg+=`<rect x="${lw}" y="${y+10}" width="${Math.max(b>0?1:0,X(b)-lw)}" height="11" class="t-strong" data-tip="${esc(tip)}"/>`;
+    svg+=`<text x="${X(Math.max(a,b))+6}" y="${y+19}" class="small">${fmt(b)}</text><text x="${X(Math.max(a,b))+6}" y="${y+8}" class="small mut" style="font-size:10px">${fmt(a)}</text>`;
+  });
+  document.getElementById('ch-lbars').innerHTML=svg+'</svg>';
+}
+
+function renderMekko(){
+  const res=compute(S); const g=group(res.rows,'sec');
+  const secs=ALLSEC.filter(s=>g[s]&&g[s].load>0).sort((a,b)=>g[b].flex-g[a].flex||g[b].load-g[a].load);
+  const w=W('ch-mekko'), h=HH('mk',300), l=36, b=28, t=12, tot=secs.reduce((s,k)=>s+g[k].load,0);
+  const Y=v=>t+(h-t-b)*(1-v);
+  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Sector mosaic">${hatch('hm')}`;
+  [0,.25,.5,.75,1].forEach(v=>{svg+=`<line class="grid" x1="${l}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-5}" y="${Y(v)+4}" text-anchor="end" class="mut small">${v*100}%</text>`});
+  let x=l;
+  secs.forEach(s=>{
+    const ww=(w-l)*g[s].load/tot, share=g[s].flex/g[s].load, tr=tier(s,S.dur);
+    const lo=shareOf(s,S.dur,-1), hi=shareOf(s,S.dur,1);
+    const tip=`<b>${esc(s)}</b><br>Large load ${fmt(g[s].load)}<br>Share held ${DURS[S.dur]}: ${tr==='na'?'not assessed':pct(share)+(lo!=null?` (range ${pct(lo)}–${pct(hi)})`:'')}<br>Flexible: ${fmt(g[s].flex)}`;
+    svg+=`<rect x="${x}" y="${t}" width="${Math.max(ww-1,.5)}" height="${h-t-b}" style="fill:var(--rule);fill-opacity:.35" data-tip="${esc(tip)}"/>`;
+    if(tr==='na') svg+=`<rect x="${x}" y="${Y(.02)}" width="${Math.max(ww-1,.5)}" height="${Y(0)-Y(.02)}" class="t-na" data-tip="${esc(tip)}"/>`;
+    else svg+=`<rect x="${x}" y="${Y(share)}" width="${Math.max(ww-1,.5)}" height="${Y(0)-Y(share)}" ${tfill(tr,'hm')} data-tip="${esc(tip)}"/>`;
+    if(lo!=null&&ww>6){const cx=x+ww/2;svg+=`<line x1="${cx}" x2="${cx}" y1="${Y(lo)}" y2="${Y(hi)}" class="whisk" style="pointer-events:none"/><line x1="${cx-3}" x2="${cx+3}" y1="${Y(hi)}" y2="${Y(hi)}" class="whisk"/><line x1="${cx-3}" x2="${cx+3}" y1="${Y(lo)}" y2="${Y(lo)}" class="whisk"/>`}
+    if(ww>46){svg+=`<text transform="translate(${x+5},${t+8}) rotate(90)" class="small" style="pointer-events:none">${esc(SHORT[s])}</text>`}
+    x+=ww;
+  });
+  svg+=`<text x="${l}" y="${h-8}" class="mut small">Column width: large-load MW (${fmt(tot)} in total).${window.EXPORT?'':' Hover for details.'}</text></svg>`;
+  document.getElementById('ch-mekko').innerHTML=svg;
+}
+
+function renderDuration(){
+  const w=W('ch-dur'), h=HH('dur',230), l=46, b=34, t=14;
+  const vals=[0,1,2].map(d=>({c:compute(S,d).total,m:simulate(S,d),r:compute({...S,year:2024,design:0},d).total}));
+  const max=Math.max(...vals.map(v=>Math.max(v.m.p95,v.c)))*1.08;
+  const xs=[0,1,4,8], X=hh=>l+(w-l-10)*hh/8, Y=v=>t+(h-t-b)*(1-v/max);
+  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Flexible load by hold duration">`;
+  ticks(max,4).forEach(v=>{svg+=`<line class="grid" x1="${l}" x2="${w-10}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" class="mut small">${fmtGW(v)}</text>`});
+  svg+=`<text x="0" y="${t-2}" class="mut small">GW</text>`;
+  vals.forEach((v,d)=>{
+    const a=X(xs[d]), z=X(xs[d+1]);
+    svg+=`<rect x="${a}" y="${Y(v.m.p95)}" width="${z-a}" height="${Y(v.m.p5)-Y(v.m.p95)}" style="fill:var(--thin);fill-opacity:.55"/>`;
+    svg+=`<rect x="${a}" y="${Y(v.m.p75)}" width="${z-a}" height="${Y(v.m.p25)-Y(v.m.p75)}" style="fill:var(--thin)" data-tip="<b>Held ${DURS[d]}</b><br>Your settings: ${fmt(v.c)}<br>Middle half: ${fmt(v.m.p25)}–${fmt(v.m.p75)}<br>90 %: ${fmt(v.m.p5)}–${fmt(v.m.p95)}<br>2024: ${fmt(v.r)}"/>`;
+    svg+=`<line x1="${a}" x2="${z}" y1="${Y(v.c)}" y2="${Y(v.c)}" style="stroke:var(--strong);stroke-width:3;pointer-events:none"/>`;
+    if(d<2) svg+=`<line x1="${z}" x2="${z}" y1="${Y(v.c)}" y2="${Y(vals[d+1].c)}" style="stroke:var(--strong);stroke-width:1.5"/>`;
+    if(S.year===2040) svg+=`<line class="ref" x1="${a}" x2="${z}" y1="${Y(v.r)}" y2="${Y(v.r)}"/>`;
+    svg+=`<text x="${(a+z)/2}" y="${Y(v.c)-7}" text-anchor="middle" class="small" style="font-weight:600">${fmt(v.c)}</text>`;
+    svg+=`<text x="${(a+z)/2}" y="${h-b+18}" text-anchor="middle" class="mut small">${DURS[d]}</text>`;
+    if(d===S.dur) svg+=`<rect x="${a}" y="${h-b+5}" width="${z-a}" height="2" style="fill:var(--mod)"/>`;
+  });
+  svg+=`</svg>`; document.getElementById('ch-dur').innerHTML=svg;
+}
+
+function renderGrid(){
+  const el=document.getElementById('ch-grid');
+  const rows=S.year===2024?[['2024',null]]:[['All low',0],['Main',1],['All high',2]];
+  const cols=[['Low end',-1],['Central',0],['High end',1]];
+  const sameSc=Object.values(S.sc).every(v=>v===S.sc.NO)?S.sc.NO:null;
+  const vals=rows.map(([,sc])=>cols.map(([,p])=>compute({...S,pos:p,sc:sc==null?S.sc:{NO:sc,SE:sc,FI:sc,DK:sc,IS:sc}}).total));
+  const all=vals.flat(), mx=Math.max(...all), mn=Math.min(...all);
+  let h=`<table class="grid3" aria-label="Demand scenario by flexibility evidence"><thead><tr><th class="r">Demand ↓ / share →</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>`;
+  rows.forEach(([lab,sc],i)=>{
+    h+=`<tr><th class="r">${lab}</th>`;
+    cols.forEach(([,p],j)=>{const v=vals[i][j], k=(v-mn)/(mx-mn||1); const cur=(sc==null||sc===sameSc)&&Math.abs(S.pos-p)<1e-9;
+      h+=`<td class="${cur?'cur':''}" style="background:color-mix(in srgb,var(--strong) ${Math.round(12+70*k)}%,var(--sheet));color:${k>.55?'var(--sheet)':'var(--ink)'}">${fmtGW(v)} GW</td>`});
+    h+=`</tr>`;
+  });
+  h+=`</tbody></table><p class="note">${S.year===2024?'2024 has no demand scenarios.':'"All low" and "All high" use the lowest or highest published scenario in every country at once.'} Spread across a row is the evidence question; spread down a column is the demand question.</p>`;
+  el.innerHTML=h;
+}
+
+function renderHist(){
+  const mc=simulate(S), lo=compute({...S,pos:-1}).total, hi=compute({...S,pos:1}).total;
+  const w=W('ch-hist'), h=HH('hist',200), l=10, b=34, t=26, nb=40;
+  const a=Math.min(mc.draws[0],lo), z=Math.max(mc.draws[N-1],hi), bins=new Array(nb).fill(0);
+  mc.draws.forEach(v=>bins[Math.min(nb-1,Math.floor((v-a)/(z-a)*nb))]++);
+  const bm=Math.max(...bins), X=v=>l+(w-l-10)*(v-a)/(z-a), bw=(w-l-10)/nb;
+  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Distribution of the total from the evidence spread">`;
+  svg+=`<rect x="${X(mc.p25)}" y="${t}" width="${X(mc.p75)-X(mc.p25)}" height="${h-t-b}" style="fill:var(--thin);fill-opacity:.45"/>`;
+  bins.forEach((c,i)=>{const hh=(h-t-b)*c/bm;svg+=`<rect x="${l+i*bw+.5}" y="${h-b-hh}" width="${bw-1}" height="${hh}" style="fill:var(--hist)"/>`});
+  const mark=(v,lab,cls,anchor)=>`<line x1="${X(v)}" x2="${X(v)}" y1="${t-4}" y2="${h-b}" ${cls}/><text x="${X(v)}" y="${t-9}" text-anchor="${anchor}" class="small mut">${lab}</text>`;
+  svg+=mark(lo,'All at low end','class="ref"','start')+mark(hi,'All at high end','class="ref"','end');
+  svg+=`<line x1="${X(mc.p50)}" x2="${X(mc.p50)}" y1="${t}" y2="${h-b}" style="stroke:var(--strong);stroke-width:2"/>`;
+  [a,mc.p25,mc.p50,mc.p75,z].forEach((v,i)=>svg+=`<text x="${X(v)}" y="${h-b+16}" text-anchor="${i==0?'start':i==4?'end':'middle'}" class="small mut">${fmtGW(v)}</text>`);
+  svg+=`<text x="${w-10}" y="${h-4}" text-anchor="end" class="small mut">GW, ${N.toLocaleString('en')} draws; shaded: middle half</text></svg>`;
+  document.getElementById('ch-hist').innerHTML=svg;
+}
+
+function renderEvidence(){
+  const w=W('ch-ev'), narrow=w<560, lw=narrow?110:210, rw=narrow?0:170, rh=26, t=22;
+  const list=ALLSEC, h=t+rh*list.length+8, X=v=>lw+(w-lw-rw-10)*v;
+  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Evidence by sector">`;
+  [0,.25,.5,.75,1].forEach(v=>svg+=`<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="${t-4}" y2="${h-6}"/><text x="${X(v)}" y="${t-8}" text-anchor="middle" class="mut small">${v*100}%</text>`);
+  list.forEach((s,i)=>{
+    const y=t+i*rh+rh/2, sh=DATA.shares[s], tr=tier(s,S.dur);
+    svg+=`<text x="${lw-10}" y="${y+4}" text-anchor="end" class="${narrow?'small':''}">${esc(narrow?SHORT[s]:s.replace(' & offshore electrification',' & offshore'))}</text>`;
+    if(!sh){svg+=`<text x="${X(0)+4}" y="${y+4}" class="mut small">not assessed yet</text>`;return}
+    const [l,c,hh]=sh[S.dur], e=DATA.ev[s][S.dur];
+    svg+=`<rect x="${X(l)}" y="${y-6}" width="${X(hh)-X(l)}" height="12" rx="3" style="fill:var(--${tr==='strong'?'strong':'thin'});fill-opacity:${tr==='thin'?.8:.45}" data-tip="<b>${esc(s)}, ${DURS[S.dur]}</b><br>Range ${pct(l)}–${pct(hh)}, central ${pct(c)}<br>${e.n} source(s), ${e.nordic} Nordic${e.intv?`, ${e.intv} interview(s)`:''}"/>`;
+    if(!e.revised) e.pub.forEach(([nm,v,nord])=>svg+=`<circle cx="${X(v)}" cy="${y}" r="4" style="fill:var(--sheet);stroke:var(--ink);stroke-width:${nord?2:1}" data-tip="<b>${esc(nm)}</b><br>${pct(v)}${nord?' (Nordic)':''}"/>`);
+    svg+=`<circle cx="${X(c)}" cy="${y}" r="5" style="fill:var(--strong);pointer-events:none"/>`;
+    if(!narrow){const tag=e.revised?'share revised, see note':FORWARD.has(s)?'forward-looking':`${e.n} src, ${e.nordic} Nordic${e.intv?`, ${e.intv} intv.`:''}`;svg+=`<text x="${w-rw}" y="${y+4}" class="mut small">${tag}</text>`}
+  });
+  svg+=`</svg>`; document.getElementById('ch-ev').innerHTML=svg+`<p class="note">Thick outline = Nordic source. Sectors with 0–3 sources get their range from the pooled model, so the band can sit away from a single published value. Aluminium 1–4 h and &gt; 4 h are set to zero in the current shares (high case 25 % for 1–4 h), so the earlier source values are not shown.</p>`;
+}
+
+function renderTornado(){
+  const base=compute(S).total; const L=[];
+  if(S.year===2040){L.push(['Demand scenario','all low','all high',{sc:{NO:0,SE:0,FI:0,DK:0,IS:0}},{sc:{NO:2,SE:2,FI:2,DK:2,IS:2}}]);
+    L.push(['Data centres','×0.5','×1.5',{dc:S.dc*.5},{dc:S.dc*1.5}]);L.push(['Hydrogen / PtX','×0.5','×1.5',{h2:S.h2*.5},{h2:S.h2*1.5}]);
+    L.push(['Electrolyser load factor','0.70','0.35',{lf:0.7},{lf:0.35}]);L.push(['Flexibility by design','off','40 %',{design:0},{design:40}]);}
+  L.push(['Flexibility share',window.EXPORT?'low case':'low end',window.EXPORT?'high case':'high end',{pos:-1},{pos:1}]);
+  const rows=L.map(([n,a,b,o1,o2])=>({n,a,b,v1:compute({...S,...o1}).total,v2:compute({...S,...o2}).total})).sort((p,q)=>Math.abs(q.v2-q.v1)-Math.abs(p.v2-p.v1));
+  const w=W('ch-tor'), narrow=w<560, lw=narrow?120:170, rh=HH('tor',34), t=24, h=t+rh*rows.length+10;
+  const lo=Math.min(base,...rows.map(r=>Math.min(r.v1,r.v2))), hi=Math.max(base,...rows.map(r=>Math.max(r.v1,r.v2)));
+  const pad=(hi-lo)*.12, X=v=>lw+(w-lw-20)*(v-lo+pad)/(hi-lo+2*pad);
+  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Sensitivity of the total to each assumption">`;
+  svg+=`<line x1="${X(base)}" x2="${X(base)}" y1="${t-8}" y2="${h-4}" style="stroke:var(--ink)"/><text x="${X(base)}" y="${t-12}" text-anchor="middle" class="small">${window.EXPORT?'Main scenario, central case':'Your settings'}: ${fmt(base)}</text>`;
+  rows.forEach((r,i)=>{const y=t+i*rh+6;
+    svg+=`<text x="${lw-10}" y="${y+15}" text-anchor="end" class="${narrow?'small':''}">${r.n}</text>`;
+    [[r.v1,r.a],[r.v2,r.b]].forEach(([v,lab])=>{const x=Math.min(X(v),X(base)),ww=Math.abs(X(v)-X(base));const up=v>=base;
+      svg+=`<rect x="${x}" y="${y}" width="${Math.max(ww,1)}" height="20" style="fill:var(${up?'--strong':'--neg'});fill-opacity:1" data-tip="<b>${r.n}: ${lab}</b><br>${fmt(v)} (${v>=base?'+':'−'}${fmt(Math.abs(v-base))})"/>`;
+      if(ww>2) svg+=`<text x="${up?X(v)+5:X(v)-5}" y="${y+14}" text-anchor="${up?'start':'end'}" class="small mut">${lab}</text>`});
+  });
+  svg+=`</svg>`; document.getElementById('ch-tor').innerHTML=svg;
+}
+
+/* ---------- controls & state ---------- */
+const $=id=>document.getElementById(id);
+function buildControls(){
+  const a=$('c-area'); a.innerHTML=`<option value="ALL">All Nordic</option><optgroup label="Countries">${Object.entries(CNAME).map(([k,v])=>`<option value="C:${k}">${v}</option>`).join('')}</optgroup><optgroup label="Bidding zones and areas">${ZONES.map(z=>`<option value="Z:${z}">${zn(z)}</option>`).join('')}</optgroup>`;
+  $('c-sc').innerHTML=Object.entries(CNAME).map(([k,v])=>`<span>${v}</span><div class="seg" data-c="${k}">${['Low','Main','High'].map((l,i)=>`<button data-v="${i}" ${k==='DK'&&i!==1?'disabled':''}>${l}</button>`).join('')}</div>`).join('');
+  $('c-year').onclick=e=>{const b=e.target.closest('button');if(b){S.year=+b.dataset.v;update()}};
+  $('c-dur').onclick=e=>{const b=e.target.closest('button');if(b){S.dur=+b.dataset.v;update()}};
+  $('c-sc').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){S.sc[b.parentNode.dataset.c]=+b.dataset.v;update()}};
+  a.onchange=()=>{S.area=a.value;update()};
+  for(const k of ['dc','h2','lf','pos','design','rho']) $('c-'+k).oninput=e=>{S[k]=+e.target.value;update()};
+  $('b-reset').onclick=()=>{S=structuredClone(DEF);update()};
+  $('b-link').onclick=()=>{navigator.clipboard?.writeText(location.href).then(()=>flash('Link copied.'),()=>flash('Copy the address bar to share these settings.'))};
+  $('b-csv').onclick=downloadCSV;
+  document.addEventListener('click',e=>{const g=e.target.closest('.zone');if(g){S.area=S.area==='Z:'+g.dataset.zone?'ALL':'Z:'+g.dataset.zone;update()}});
+  document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('.zone');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();g.click();const k=g.dataset.zone;setTimeout(()=>document.querySelector(`.zone[data-zone="${k}"]`)?.focus(),0)}});
+}
+let flashT; function flash(m){$('status').textContent=m;clearTimeout(flashT);flashT=setTimeout(syncStatus,2500)}
+function syncControls(){
+  const press=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===v));
+  press('c-year',S.year); press('c-dur',S.dur);
+  document.querySelectorAll('#c-sc .seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.sc[s.dataset.c])));
+  $('c-area').value=S.area;
+  const lab={dc:v=>'×'+v.toFixed(2),h2:v=>'×'+v.toFixed(2),lf:v=>v.toFixed(2),pos:v=>v===0?'central':v<0?Math.round(-v*100)+' % to low':Math.round(v*100)+' % to high',design:v=>v?v+' %':'off',rho:v=>v.toFixed(2)};
+  for(const k in lab){$('c-'+k).value=S[k];const o=$('o-'+k);o.textContent=lab[k](S[k]);o.classList.toggle('changed',S[k]!==DEF[k])}
+  const off=S.year===2024; $('g2040').style.opacity=off?.45:1; $('g2040').querySelectorAll('input,button').forEach(x=>{if(!(x.closest('[data-c="DK"]')&&x.dataset.v!=='1'))x.disabled=off});
+  $('c-design').disabled=off;
+  syncStatus();
+}
+function changed(){const keys=['year','dur','area','pos','dc','h2','lf','design'];return keys.some(k=>S[k]!==DEF[k])||Object.keys(S.sc).some(k=>S.sc[k]!==DEF.sc[k])}
+function modelChanged(){return ['pos','dc','h2','lf','design'].some(k=>S[k]!==DEF[k])||(S.year===2040&&Object.keys(S.sc).some(k=>S.sc[k]!==DEF.sc[k]))}
+function syncStatus(){const s=$('status');const m=modelChanged();s.className='status'+(m?' mod':'');s.textContent=m?'You have changed the report assumptions. Numbers no longer match the report.':'Numbers match the report (main scenario, central shares).'}
+function writeHash(){const p=new URLSearchParams();for(const k of ['year','dur','area','pos','dc','h2','lf','design','rho'])if(S[k]!==DEF[k])p.set(k,S[k]);const sc=Object.values(S.sc).join('');if(sc!=='11111')p.set('sc',sc);history.replaceState(null,'',p.toString()?'#'+p:location.pathname+location.search)}
+function readHash(){try{const p=new URLSearchParams(location.hash.slice(1));for(const[k,v]of p){if(k==='sc'){[...v].forEach((c,i)=>S.sc[Object.keys(CNAME)[i]]=+c)}else if(k==='area')S.area=v;else if(k in S)S[k]=+v}}catch(e){}}
+function downloadCSV(){
+  const res=compute(S); const head='zone,country,sector,large_load_MW,share,flexible_MW,evidence\n';
+  const body=res.rows.map(r=>[zn(r.zone),CNAME[r.ctry],`"${r.sec}"`,r.load.toFixed(1),r.share==null?'':r.share.toFixed(4),r.flex.toFixed(1),r.tier].join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([head+body],{type:'text/csv'}));a.download=`industrial_flex_${S.year}_${DURS[S.dur].replace(/\W+/g,'')}_${areaName(S.area)}.csv`;a.click();
+}
+
+/* ---------- tooltip ---------- */
+const tip=$('tip');
+document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.style.opacity=0;return}
+  tip.innerHTML=t.dataset.tip;tip.style.opacity=1;const r=tip.getBoundingClientRect();let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;tip.style.left=x+'px';tip.style.top=y+'px'});
+document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.closest('.zone[data-tip]');if(t){const r=t.getBoundingClientRect();tip.innerHTML=t.dataset.tip;tip.style.opacity=1;tip.style.left=r.right+6+'px';tip.style.top=r.top+'px'}});
+document.addEventListener('focusout',()=>tip.style.opacity=0);
+
+/* ---------- main ---------- */
+let raf;
+function update(){syncControls();writeHash();cancelAnimationFrame(raf);raf=requestAnimationFrame(renderAll)}
+function renderAll(){renderHero();renderLoad();renderWaterfall();renderTiles();renderMekko();renderDuration();renderGrid();renderHist();renderEvidence();renderTornado()}
+readHash(); buildControls(); update();
+let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(renderAll,120)});
+</script>
+</body>
+</html>
